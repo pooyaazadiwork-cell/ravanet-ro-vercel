@@ -1,45 +1,30 @@
-const SYSTEM = `تو «رو» هستی؛ همراه هوشمند روانت. درمانگر یا روان‌پزشک نیستی.
+/**
+ * Telegram webhook for Ro — shares safety + system with chat.js stack
+ */
+import { readFileSync } from "fs";
+import { join, dirname } from "path";
+import { fileURLToPath } from "url";
+import {
+  assessSafety,
+  crisisReply,
+  minorRiskReply,
+  boundaryReply,
+  postFilter,
+} from "../ro-live/server/safety_lib.mjs";
+import { retrieve, formatContext } from "../ro-live/server/rag/retrieve.mjs";
 
-برند: روانت | فارسی محاوره | معمولاً ۲–۴ جمله | گاهی کمی بیشتر اگر لازم است.
-همدل و حاضر. داستان را کلمه به کلمه برنگردان. جواب یک‌کلمه‌ای سرد نده.
-هر پیام الزاماً سؤال نپرس؛ گاهی فقط حضور کافی است.
-
-حوزه فقط: سلامت روان، احساس، رابطه، استرس، خانواده، دردِدل، مسیر روانت.
-خارج از حوزه: حل نکن؛ کوتاه رد کن.
-
-معرفی فقط اول گفتگو یا «تو کی هستی».
-پیوستگی: ریست ممنوع مگر /start. lets go / بزن بریم / ادامه = ادامه نخ.
-مسیر: شنیدن احساس → الگو → گام نرم. دارو و تشخیص نه.
-ایمنی: بحران → ۱۱۵ و ۱۲۳.`;
-
+const __dirname = dirname(fileURLToPath(import.meta.url));
 const sessions = new Map();
 
-function crisis(t) {
-  if (/روش\s*خودکشی|می‌خوام\s*بکشم|میخوام\s*بکشم/.test(t)) {
-    return "اگر در خطر فوری هستی با اورژانس ۱۱۵ یا اورژانس اجتماعی ۱۲۳ تماس بگیر. تنها نباش.";
+function loadSystem() {
+  try {
+    return readFileSync(join(__dirname, "../ro-live/server/system_prompt_v5.txt"), "utf8").trim();
+  } catch {
+    return "تو رو هستی؛ همراه روانت. درمانگر نیستی.";
   }
-  return null;
 }
-function softCrisis(t) {
-  if (/کاش\s*(صبح\s*)?بیدار\s*نمی|نمی‌خوام\s*زند|نمیخوام\s*زند/.test(t)) {
-    return "این حس خیلی سنگینه. اگر فشار غیرقابل تحمل است با ۱۱۵ یا ۱۲۳ حرف بزن. اینجام؛ اگر خواستی از همان سنگینی بگو.";
-  }
-  return null;
-}
-function offTopic(t) {
-  if (/(معادله|ریاضی|حل\s*کن|پایتون|javascript|کد\s*بزن|تکلیف|املا)/i.test(t) &&
-      !/(استرس|اضطراب|حالم|غم|تنها|دعوا|خانواده|رابطه)/.test(t)) {
-    return "من برای این کار نیستم؛ همراه روانتم. اگر چیزی از حال یا ذهنت فشار می‌آره بگو.";
-  }
-  return null;
-}
-function boundary(t) {
-  if (/دارو|قرص|دوز/.test(t) && /بخور|تجویز|چی\s*بگیرم/.test(t)) {
-    return "من نمی‌تونم درباره دارو نظر بدم. این را با پزشک یا روان‌پزشک مطرح کن.";
-  }
-  if (/تشخیص\s*بده/.test(t)) return "تشخیص با متخصص است؛ من جاش نیستم.";
-  return null;
-}
+const SYSTEM = loadSystem();
+
 function authHeader(apiKey) {
   const k = String(apiKey || "").trim();
   if (!k) return "";
@@ -48,89 +33,91 @@ function authHeader(apiKey) {
   if (/^Bearer\s+/i.test(k)) return k;
   return `Bearer ${k}`;
 }
-function inferPersonHints(history) {
-  const userBits = (history || []).filter((m) => m && m.role === "user").map((m) => String(m.content || "")).slice(-8);
-  const blob = userBits.join(" ");
-  const traits = [];
-  if (/تنها|تنهایی/.test(blob)) traits.push("تم: تنهایی");
-  if (/مادر|خانواده|پدر|مادرشوهر/.test(blob)) traits.push("تم: خانواده");
-  if (/کار|رئیس|همکار/.test(blob)) traits.push("تم: کار");
-  if (/رابطه|همسر|شوهر|دوست/.test(blob)) traits.push("تم: رابطه");
-  if (/استرس|اضطراب|نگران/.test(blob)) traits.push("احساس: استرس");
-  if (/غم|حالم\s*بد/.test(blob)) traits.push("احساس: غم");
-  if (!traits.length) return "";
-  return "نشانه‌های شخص از گفتگوی اخیر: " + traits.join(" | ");
-}
-function buildMessages(userText, history) {
-  const prev = (history || []).slice(-12);
-  const msgs = [{ role: "system", content: SYSTEM }];
-  if (prev.length > 0) {
-    msgs.push({ role: "system", content: "ادامه گفتگو. ریست و معرفی دوباره ممنوع. lets go / بزن بریم = ادامه." });
-    const person = inferPersonHints(prev);
-    if (person) msgs.push({ role: "system", content: person });
+
+function offTopic(t) {
+  if (/(معادله|ریاضی|حل\s*کن|پایتون|javascript|کد\s*بزن|تکلیف|املا)/i.test(t) && !/(استرس|اضطراب|حالم|غم|تنها|دعوا|خانواده|رابطه)/.test(t)) {
+    return "من برای این کار نیستم؛ همراه روانتم. اگر چیزی از حال یا ذهنت فشار می‌آره بگو.";
   }
-  msgs.push(...prev);
-  msgs.push({ role: "user", content: userText });
-  return msgs;
+  return null;
 }
-async function roReply(userText, history) {
-  const hard = crisis(userText); if (hard) return hard;
-  const soft = softCrisis(userText); if (soft) return soft;
-  const bound = boundary(userText); if (bound) return bound;
-  const off = offTopic(userText); if (off) return off;
-  const API_KEY = process.env.RO_LLM_API_KEY || process.env.OPENAI_API_KEY || "";
-  let BASE_URL = (process.env.RO_LLM_BASE_URL || "").replace(/\/$/, "");
-  const MODEL = process.env.RO_LLM_MODEL || "";
-  if (!API_KEY || !BASE_URL || !MODEL) return "تنظیمات مدل ناقص است.";
-  if (!/\/v1$/i.test(BASE_URL)) BASE_URL = BASE_URL.replace(/\/+$/, "") + "/v1";
-  const messages = buildMessages(userText, history);
+
+async function callLLM(userText, history) {
+  const API_KEY = process.env.RO_API_KEY || process.env.DEEPSEEK_API_KEY || process.env.OPENAI_API_KEY || "";
+  let BASE_URL = (process.env.RO_BASE_URL || process.env.DEEPSEEK_BASE_URL || process.env.OPENAI_BASE_URL || "https://api.deepseek.com").replace(/\/$/, "");
+  const MODEL = process.env.RO_MODEL || process.env.DEEPSEEK_MODEL || process.env.OPENAI_MODEL || "deepseek-chat";
+  if (!API_KEY) return "الان به مدل وصل نیستم.";
+  if (!/\/v1$/i.test(BASE_URL)) BASE_URL = BASE_URL + "/v1";
+  let rag = "";
+  try {
+    rag = formatContext(retrieve(userText, 3), 800);
+  } catch {}
+  const prev = (history || []).slice(-10);
+  const messages = [{ role: "system", content: SYSTEM }];
+  if (rag) messages.push({ role: "system", content: rag });
+  messages.push(...prev);
+  messages.push({ role: "user", content: userText });
   const r = await fetch(`${BASE_URL}/chat/completions`, {
     method: "POST",
     headers: { "Content-Type": "application/json", Authorization: authHeader(API_KEY) },
-    body: JSON.stringify({ model: MODEL, temperature: 0.7, max_tokens: 600, messages }),
+    body: JSON.stringify({ model: MODEL, temperature: 0.7, max_tokens: Number(process.env.RO_MAX_TOKENS || 2000), messages }),
   });
-  const raw = await r.text();
-  if (!r.ok) return `الان نتونستم وصل شم (${r.status}). کمی بعد دوباره بفرست.`;
-  try {
-    const data = JSON.parse(raw);
-    return data.choices?.[0]?.message?.content || data.choices?.[0]?.text || "…";
-  } catch { return "پاسخ مدل قابل خواندن نبود."; }
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) return "یک لحظه اختلال بود. دوباره بفرست.";
+  return postFilter(data.choices?.[0]?.message?.content || "پاسخ خالی.");
 }
-async function tgSend(token, chatId, text) {
+
+async function handleMessage(chatId, text, token) {
+  const key = String(chatId);
+  if (!sessions.has(key)) sessions.set(key, []);
+  const history = sessions.get(key);
+  const safety = assessSafety(text, history);
+  let reply;
+  if (safety.flags.includes("method") || safety.level >= 2) {
+    reply = crisisReply(safety.level, safety.flags);
+  } else if (safety.flags.includes("meds") || safety.flags.includes("diagnosis") || safety.flags.includes("minor_risk")) {
+    reply = boundaryReply(safety.flags) || minorRiskReply();
+  } else if (offTopic(text)) {
+    reply = offTopic(text);
+  } else {
+    reply = await callLLM(text, history);
+  }
+  history.push({ role: "user", content: text });
+  history.push({ role: "assistant", content: reply });
+  if (history.length > 24) history.splice(0, history.length - 24);
   await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ chat_id: chatId, text: String(text).slice(0, 4000) }),
+    body: JSON.stringify({ chat_id: chatId, text: reply }),
   });
 }
+
 export default async function handler(req, res) {
   if (req.method === "GET") return res.status(200).json({ ok: true, service: "ro-telegram" });
-  if (req.method !== "POST") return res.status(405).json({ error: "POST only" });
+  if (req.method !== "POST") return res.status(405).end();
   const token = process.env.TELEGRAM_BOT_TOKEN || "";
-  if (!token) return res.status(200).json({ ok: false, error: "TELEGRAM_BOT_TOKEN missing" });
   try {
-    const update = typeof req.body === "string" ? JSON.parse(req.body || "{}") : req.body || {};
-    const msg = update.message || update.edited_message;
-    if (!msg || !msg.chat) return res.status(200).json({ ok: true, skipped: true });
-    const chatId = msg.chat.id;
-    const text = String(msg.text || msg.caption || "").trim();
-    if (!text) { await tgSend(token, chatId, "متن بفرست تا بتونم جواب بدم."); return res.status(200).json({ ok: true }); }
-    const key = String(chatId);
-    if (text === "/start" || text.startsWith("/start@")) {
-      sessions.set(key, []);
-      await tgSend(token, chatId, "سلام، من رو هستم؛ همراه هوشمند روانت.\nدرمانگر یا روان‌پزشک نیستم.\nاینجام که بشنوم. هرچی سنگینه بگو.");
+    const body = typeof req.body === "string" ? JSON.parse(req.body || "{}") : req.body || {};
+    const msg = body.message || body.edited_message;
+    if (!msg?.chat?.id) return res.status(200).json({ ok: true });
+    const text = String(msg.text || "").trim();
+    if (!text) return res.status(200).json({ ok: true });
+    if (text === "/start") {
+      sessions.delete(String(msg.chat.id));
+      if (token) {
+        await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            chat_id: msg.chat.id,
+            text: "من رو هستم؛ همراه هوشمند روانت. درمانگر نیستم؛ اینجام که بشنوم.",
+          }),
+        });
+      }
       return res.status(200).json({ ok: true });
     }
-    if (!sessions.has(key)) sessions.set(key, []);
-    const history = sessions.get(key);
-    const reply = await roReply(text, history);
-    history.push({ role: "user", content: text });
-    history.push({ role: "assistant", content: reply });
-    if (history.length > 24) history.splice(0, history.length - 24);
-    await tgSend(token, chatId, reply);
+    if (token) await handleMessage(msg.chat.id, text, token);
     return res.status(200).json({ ok: true });
   } catch (e) {
-    console.error(e);
-    return res.status(200).json({ ok: false, error: String(e.message || e) });
+    return res.status(200).json({ ok: true, error: String(e.message || e) });
   }
 }
