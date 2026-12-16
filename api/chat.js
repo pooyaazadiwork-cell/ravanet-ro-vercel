@@ -60,12 +60,14 @@ function authHeader(apiKey) {
   return `Bearer ${k}`;
 }
 
+/** Instant rule monitor — no extra LLM, no latency */
 function qualityNote(reply, hasHistory) {
   if (!reply) return "empty";
   if (hasHistory && /من رو هستم|همراه هوشمند روانت/.test(reply) && /سلام/.test(reply)) return "reintro";
   return "ok";
 }
 
+/** Lightweight person hints from recent user lines (no DB yet) */
 function inferPersonHints(history) {
   const userBits = (history || [])
     .filter((m) => m && (m.role === "user"))
@@ -84,7 +86,7 @@ function inferPersonHints(history) {
   return "نشانه‌های شخص از گفتگوی اخیر (فرضی، نه تشخیص): " + traits.join(" | ");
 }
 
-function buildMessages(userText, history) {
+function buildMessages(userText, history, memoryContext) {
   const prev = (history || [])
     .filter((m) => m && (m.role === "user" || m.role === "assistant" || m.role === "ro"))
     .slice(-12)
@@ -102,10 +104,19 @@ function buildMessages(userText, history) {
     const person = inferPersonHints(prev);
     if (person) msgs.push({ role: "system", content: person });
   }
+  // Phase 5: ranked long-term notes from platform (optional)
+  const mem = String(memoryContext || "").trim();
+  if (mem) {
+    msgs.push({
+      role: "system",
+      content: mem + "\nاین‌ها تشخیص نیستند؛ فقط اگر به حرف الان مربوط بود طبیعی استفاده کن، وگرنه نادیده بگیر.",
+    });
+  }
   msgs.push(...prev);
   msgs.push({ role: "user", content: userText });
   return msgs;
 }
+
 
 export default async function handler(req, res) {
   res.setHeader("Access-Control-Allow-Origin", "*");
@@ -137,16 +148,21 @@ export default async function handler(req, res) {
     }
     if (!/\/v1$/i.test(BASE_URL)) BASE_URL = BASE_URL.replace(/\/+$/, "") + "/v1";
 
-    const messages = buildMessages(userText, history);
+    const memoryContext = body.memoryContext || (Array.isArray(body.memory) && body.memory.length
+      ? ("یادداشت‌های مرتبط:\n" + body.memory.slice(0, 8).map((m) => "- (" + (m.kind || "?") + ") " + String(m.content || "").slice(0, 200)).join("\n"))
+      : "");
+    // If platform already folded memory into userText, avoid double-inject when memoryContext empty only
+    const messages = buildMessages(userText, history, memoryContext);
     const r = await fetch(`${BASE_URL}/chat/completions`, {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: authHeader(API_KEY) },
-      body: JSON.stringify({ model: MODEL, temperature: 0.7, max_tokens: 600, messages }),
+      body: JSON.stringify({ model: MODEL, temperature: 0.7, max_tokens: Number((req.body && (req.body.max_tokens || req.body.maxTokens)) || process.env.RO_MAX_TOKENS || 2000), messages }),
     });
     const raw = await r.text();
     if (!r.ok) return res.status(200).json({ reply: `خطای مدل (${r.status}): ${raw.slice(0, 280)}`, error: "llm_error" });
     const data = JSON.parse(raw);
     let reply = data.choices?.[0]?.message?.content || data.choices?.[0]?.text || "پاسخ خالی.";
+    // monitor: instant only; do not call second model
     const q = qualityNote(reply, history.length > 0);
     return res.status(200).json({ reply, mode: "presence", source: "llm", model: MODEL, quality: q });
   } catch (e) {
