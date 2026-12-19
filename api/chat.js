@@ -143,17 +143,36 @@ export default async function handler(req, res) {
     const ot = offTopic(userText);
     if (ot) return res.status(200).json({ reply: ot, mode: "off_topic", source: "safety" });
 
-    const API_KEY = process.env.RO_API_KEY || process.env.DEEPSEEK_API_KEY || process.env.OPENAI_API_KEY || "";
-    let BASE_URL = (process.env.RO_BASE_URL || process.env.DEEPSEEK_BASE_URL || process.env.OPENAI_BASE_URL || "https://api.deepseek.com").replace(
-      /\/$/,
-      "",
-    );
-    const MODEL = process.env.RO_MODEL || process.env.DEEPSEEK_MODEL || process.env.OPENAI_MODEL || "deepseek-chat";
-    if (!API_KEY) {
+    // Production Vercel uses RO_LLM_*; keep other aliases as fallback
+    const API_KEY =
+      process.env.RO_LLM_API_KEY ||
+      process.env.RO_API_KEY ||
+      process.env.DEEPSEEK_API_KEY ||
+      process.env.OPENAI_API_KEY ||
+      "";
+    let BASE_URL = (
+      process.env.RO_LLM_BASE_URL ||
+      process.env.RO_BASE_URL ||
+      process.env.DEEPSEEK_BASE_URL ||
+      process.env.OPENAI_BASE_URL ||
+      ""
+    ).replace(/\/$/, "");
+    const MODEL =
+      process.env.RO_LLM_MODEL ||
+      process.env.RO_MODEL ||
+      process.env.DEEPSEEK_MODEL ||
+      process.env.OPENAI_MODEL ||
+      "";
+    if (!API_KEY || !BASE_URL || !MODEL) {
       return res.status(200).json({
         reply: "الان به مدل وصل نیستم. کمی بعد دوباره امتحان کن.",
         error: "no_api_key",
         source: "config",
+        missing: {
+          key: !API_KEY,
+          base: !BASE_URL,
+          model: !MODEL,
+        },
       });
     }
     if (!/\/v1$/i.test(BASE_URL)) BASE_URL = BASE_URL.replace(/\/+$/, "") + "/v1";

@@ -42,11 +42,27 @@ function offTopic(t) {
 }
 
 async function callLLM(userText, history) {
-  const API_KEY = process.env.RO_API_KEY || process.env.DEEPSEEK_API_KEY || process.env.OPENAI_API_KEY || "";
-  let BASE_URL = (process.env.RO_BASE_URL || process.env.DEEPSEEK_BASE_URL || process.env.OPENAI_BASE_URL || "https://api.deepseek.com").replace(/\/$/, "");
-  const MODEL = process.env.RO_MODEL || process.env.DEEPSEEK_MODEL || process.env.OPENAI_MODEL || "deepseek-chat";
-  if (!API_KEY) return "الان به مدل وصل نیستم.";
-  if (!/\/v1$/i.test(BASE_URL)) BASE_URL = BASE_URL + "/v1";
+  const API_KEY =
+    process.env.RO_LLM_API_KEY ||
+    process.env.RO_API_KEY ||
+    process.env.DEEPSEEK_API_KEY ||
+    process.env.OPENAI_API_KEY ||
+    "";
+  let BASE_URL = (
+    process.env.RO_LLM_BASE_URL ||
+    process.env.RO_BASE_URL ||
+    process.env.DEEPSEEK_BASE_URL ||
+    process.env.OPENAI_BASE_URL ||
+    ""
+  ).replace(/\/$/, "");
+  const MODEL =
+    process.env.RO_LLM_MODEL ||
+    process.env.RO_MODEL ||
+    process.env.DEEPSEEK_MODEL ||
+    process.env.OPENAI_MODEL ||
+    "";
+  if (!API_KEY || !BASE_URL || !MODEL) return "الان به مدل وصل نیستم.";
+  if (!/\/v1$/i.test(BASE_URL)) BASE_URL = BASE_URL.replace(/\/+$/, "") + "/v1";
   let rag = "";
   try {
     rag = formatContext(retrieve(userText, 3), 800);
