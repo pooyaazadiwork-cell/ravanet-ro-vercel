@@ -14,6 +14,7 @@ import { emptyFormulation, updateFormulation } from "./handoff.mjs";
 import { listTherapists } from "./matching.mjs";
 import { emptyPersonModel, updatePersonModel, formatPersonContext } from "./person_model.mjs";
 import { isOriginAllowed, cleanHistory, cleanMessage, serverOutputTokens } from "./request_guard.mjs";
+import { checkChatRateLimit } from "./rate_limit.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.join(__dirname, "..");
@@ -181,8 +182,13 @@ const server = http.createServer(async (req, res) => {
   if (req.method === "POST" && req.url.startsWith("/api/chat")) {
     try {
       const payload = await readJson(req);
-      const ip = req.socket.remoteAddress || "x";
-      if (!rateLimit(ip)) {
+      const ip = String(req.headers["x-forwarded-for"] || req.socket.remoteAddress || "unknown").split(",")[0].trim();
+      let rate;
+      try { rate = await checkChatRateLimit(ip); } catch {
+        res.writeHead(503, { "Content-Type": "application/json" });
+        return res.end(JSON.stringify({ error: "rate_limit_unavailable" }));
+      }
+      if (!rate.allowed) {
         res.writeHead(429, { "Content-Type": "application/json" });
         return res.end(JSON.stringify({ error: "rate_limited" }));
       }
