@@ -38,7 +38,8 @@ async function invokeSharedChat({ message, userId, chatId, messageId, host }) {
   const headers = {
     host: host || "telegram.internal",
     "x-ro-identity": signed.assertion,
-    "x-ro-signature": signed.signature
+    "x-ro-signature": signed.signature,
+    "x-real-ip": "telegram-user-" + String(userId)
   };
   const response = {
     statusCode: 200, payload: null, headers: {},
