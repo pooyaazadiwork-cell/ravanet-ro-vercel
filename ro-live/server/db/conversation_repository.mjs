@@ -50,6 +50,7 @@ export async function prepareTurn({
       return { duplicate: false, persisted: false, status: "ephemeral", conversationId: null, history: [], memories: [] };
     }
 
+    const encrypted = encryptSensitiveText(userText);
     let activeConversationId = conversationId;
     if (activeConversationId) {
       const owned = await db.query(
