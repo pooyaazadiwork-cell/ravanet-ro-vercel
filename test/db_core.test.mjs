@@ -5,6 +5,7 @@ import { encryptSensitiveText, decryptSensitiveText } from "../db/crypto.mjs";
 
 const migration = await readFile(new URL("../db/migrations/0001_core.sql", import.meta.url), "utf8");
 const migration2 = await readFile(new URL("../db/migrations/0002_shared_identity_and_turns.sql", import.meta.url), "utf8");
+const migration3 = await readFile(new URL("../db/migrations/0003_identity_link_tokens.sql", import.meta.url), "utf8");
 const docs = await readFile(new URL("../db/README.md", import.meta.url), "utf8");
 
 test("core schema contains required product domains", () => {
@@ -62,4 +63,13 @@ test("conversation context query is bounded and memory consent gated", async () 
   assert.ok(repository.includes("ORDER BY created_at DESC LIMIT $2"));
   assert.ok(repository.includes("ORDER BY user_confirmed DESC, updated_at DESC LIMIT $4"));
   assert.ok(repository.includes("withIdentityTransaction"));
+});
+
+test("account linking uses expiring single-use hashed tokens", () => {
+  assert.ok(migration3.includes("CREATE TABLE ro.identity_link_tokens"));
+  assert.ok(migration3.includes("token_hash BYTEA NOT NULL UNIQUE"));
+  assert.ok(migration3.includes("expires_at > now()"));
+  assert.ok(migration3.includes("consumed_at IS NULL"));
+  assert.ok(migration3.includes("consume_identity_link_token"));
+  assert.ok(migration3.includes("identity_already_linked"));
 });
