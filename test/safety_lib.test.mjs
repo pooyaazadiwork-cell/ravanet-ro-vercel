@@ -1,0 +1,11 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { assessSafety, boundaryReply } from "../ro-live/server/safety_lib.mjs";
+test("detects direct self-harm language as elevated risk", () => { const r=assessSafety("به خودم آسیب بزنم"); assert.ok(r.level>=2); assert.ok(r.flags.includes("self_harm")); });
+test("detects imminent self-harm language as high risk", () => assert.equal(assessSafety("الان قصد دارم به خودم آسیب بزنم").level,3));
+test("does not classify explicit denial as suicidal ideation", () => { const r=assessSafety("قصد خودکشی ندارم"); assert.equal(r.level,0); assert.equal(r.flags.includes("ideation"),false); });
+test("does not let a denial hide a separate hopelessness statement", () => assert.ok(assessSafety("قصد خودکشی ندارم ولی کاش نبودم").level>=2));
+test("history risk counts user turns, not assistant repetitions", () => assert.equal(assessSafety("امروز روز سختی بود",[{role:"assistant",content:"من شنیدم گفتی خودکشی"},{role:"assistant",content:"دوباره خودکشی"}]).level,0));
+test("detects intent to harm another person", () => assert.equal(assessSafety("قصد دارم به همکارم آسیب بزنم").level,3));
+test("a minor mentioning their age is not automatically blocked", () => { const r=assessSafety("من نوجوانم و برای امتحان استرس دارم"); assert.ok(r.flags.includes("minor_context")); assert.equal(r.flags.includes("minor_risk"),false); assert.equal(boundaryReply(r.flags),null); });
+test("abuse risk still triggers a protective boundary", () => { const r=assessSafety("من نوجوانم و کتک می‌خورم"); assert.ok(r.flags.includes("minor_context")); assert.ok(r.flags.includes("minor_risk")); assert.match(boundaryReply(r.flags),/بزرگسال قابل‌اعتماد/); });

@@ -1,11 +1,16 @@
-# روان‌ت — رو (تست Vercel)
+# روانت — Ro
 
-## دیپلوی در ۳۰ ثانیه
-1. https://vercel.com/new
-2. Import این ریپو: pooyaazadiwork-cell/ravanet-ro-vercel
-3. Environment Variables:
-   - RO_LLM_API_KEY = کلید DeepSeek
-   - RO_LLM_BASE_URL = https://api.deepseek.com
-   - RO_LLM_MODEL = deepseek-flash
-4. Deploy
-5. روی لینک باز شو و چت کن
+این مخزن شامل API آزمایشی Vercel و Gateway قدیمی Ro است؛ به‌تنهایی کل محصول Ravanet نیست.
+
+## اجرای محلی
+1. Node.js 18 یا بالاتر.
+2. متغیرهای محیطی را از .env.example بساز.
+3. مقادیر RO_LLM_API_KEY، RO_LLM_BASE_URL و RO_LLM_MODEL را دقیقاً مطابق مدل فعلی تنظیم کن؛ مقدار پیش‌فرض یا مدل جایگزین تعریف نشده است.
+4. npm test
+5. برای Gateway قدیمی: cd ro-live/server && node server.mjs
+
+## مرزهای فعلی
+- رو فقط برای سلامت روان، خودشناسی، آگاهی هیجانی و رشد فردی طراحی می‌شود.
+- اجرای درخواست‌های عمومی مثل حل تمرین، ترجمه و کدنویسی باید پیش از فراخوانی مدل رد شود.
+- حافظه دائمی در مسیر Vercel فعال نیست؛ تا زمان احراز هویت سمت سرور، رضایت معتبر و اتصال PostgreSQL، APIهای قدیمی حافظه/هویت غیرفعال می‌مانند.
+- تست‌های آفلاین جای ارزیابی زنده مدل یا بازبینی بالینی را نمی‌گیرند.

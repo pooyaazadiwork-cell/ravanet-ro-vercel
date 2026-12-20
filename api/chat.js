@@ -9,9 +9,10 @@ import {
   assessSafety, crisisReply, boundaryReply, postFilter
 } from "../ro-live/server/safety_lib.mjs";
 import { retrieve, formatContext, ragStats } from "../ro-live/server/rag/retrieve.mjs";
-import { cleanMessage, cleanHistory, serverOutputTokens, isOriginAllowed } from "../ro-live/server/request_guard.mjs";
+import { cleanMessage, cleanHistory, serverOutputTokens, isOriginAllowed, getClientIp } from "../ro-live/server/request_guard.mjs";
 import { buildConversationContext } from "../ro-live/server/conversation_context.mjs";
-import { classifyProductScope, outOfScopeReply } from "../ro-live/server/domain_guard.mjs";
+import { classifyProductScope, outOfScopeReply, validateResponseScope, enforceResponseScope } from "../ro-live/server/domain_guard.mjs";
+import { checkChatRateLimit } from "../ro-live/server/rate_limit.mjs";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const SYSTEM = (() => {
@@ -40,24 +41,6 @@ function authHeader(apiKey) {
 }
 function jsonError(res, status, error, reply) {
   return res.status(status).json({ error, reply });
-}
-function offTopic(t) {
-  if (/(^|[\\s،؛,.!?])(معادله|ریاضی|حل\\s*کن|کد\\s*بزن|پایتون|ترجمه\\s*کن|javascript|املای|املا|تاریخ\\s*چند|پایتخت|تکلیف|مشق)(?=$|[\\s،؛,.!?])/i.test(t) &&
-      !/(استرس|اضطراب|حالم|غم|تنها|دعوا|خانواده|رابطه)/.test(t)) {
-    return "من برای این کار نیستم؛ همراه روانتم. اگر چیزی از حال یا ذهنت فشار می‌آره بگو.";
-  }
-  return null;
-}
-function inferPersonHints(history) {
-  const blob = history.filter(m => m.role === "user").slice(-8).map(m => m.content).join(" ");
-  const traits = [];
-  if (/تنها|تنهایی|کسی\s*نمی/.test(blob)) traits.push("تم احتمالی: تنهایی/ندیده‌شدن");
-  if (/مادر|مادرشوهر|خانواده|پدر/.test(blob)) traits.push("تم احتمالی: خانواده");
-  if (/کار|رئیس|همکار|اداره/.test(blob)) traits.push("تم احتمالی: کار");
-  if (/رابطه|دوست\s*پسر|دوست\s*دختر|همسر|شوهر|نامزد/.test(blob)) traits.push("تم احتمالی: رابطه");
-  if (/استرس|اضطراب|نگران/.test(blob)) traits.push("احساس احتمالی: استرس/نگرانی");
-  if (/غم|گریه|حالم\s*بد|بدم/.test(blob)) traits.push("احساس احتمالی: غم/فرسودگی");
-  return traits.length ? "برداشت‌های احتمالی از گفتگو (نه واقعیت قطعی یا تشخیص): " + traits.join(" | ") : "";
 }
 function buildMessages(userText, history, ragContext) {
   const messages = [{ role: "system", content: SYSTEM }];
@@ -97,8 +80,14 @@ export default async function handler(req, res) {
     if (safety.flags.some(f => ["minor_risk", "meds", "diagnosis", "psychosis", "dependency"].includes(f))) {
       return res.status(200).json({ reply: boundaryReply(safety.flags), mode: "boundary", source: "safety", safety });
     }
-    const redirect = offTopic(userText);
-    if (redirect) return res.status(200).json({ reply: redirect, mode: "off_topic", source: "safety" });
+    const scope = classifyProductScope(userText);
+    if (!scope.allowed) return res.status(200).json({ reply: outOfScopeReply(), mode: "out_of_scope", source: "domain_guard", scope: scope.reason });
+
+    const clientIp = getClientIp(req);
+    let rate;
+    try { rate = await checkChatRateLimit(clientIp); }
+    catch { return jsonError(res, 503, "rate_limit_unavailable", "سرویس موقتاً در دسترس نیست؛ کمی بعد دوباره تلاش کن."); }
+    if (!rate.allowed) return jsonError(res, 429, "rate_limited", "تعداد درخواست‌ها در این بازه زیاد شده؛ کمی بعد دوباره تلاش کن.");
 
     const API_KEY = process.env.RO_LLM_API_KEY || process.env.RO_API_KEY || process.env.DEEPSEEK_API_KEY || process.env.OPENAI_API_KEY || "";
     let BASE_URL = (process.env.RO_LLM_BASE_URL || process.env.RO_BASE_URL || process.env.DEEPSEEK_BASE_URL || process.env.OPENAI_BASE_URL || "").replace(/\/+$/, "");
@@ -130,9 +119,11 @@ export default async function handler(req, res) {
     let reply = data.choices?.[0]?.message?.content || data.choices?.[0]?.text || "";
     if (typeof reply !== "string" || !reply.trim()) return jsonError(res, 502, "empty_model_response", "پاسخ مدل خالی بود؛ دوباره تلاش کن.");
     reply = postFilter(reply.trim()).slice(0, 12000);
+    const responseScope = validateResponseScope(reply);
+    if (!responseScope.allowed) reply = enforceResponseScope(reply);
     return res.status(200).json({
       reply, mode: "presence", source: "llm", model: MODEL,
-      quality: "ok", rag: ragStats(),
+      quality: responseScope.allowed ? "ok" : "scope_filtered", rag: ragStats(),
       safety: { level: safety.level, flags: safety.flags }
     });
   } catch (error) {

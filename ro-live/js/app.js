@@ -7,19 +7,8 @@
   const statusLine = document.getElementById("statusLine");
   const sendBtn = document.getElementById("send");
   let busy = false;
-  function sessionId() {
-    try {
-      let id = localStorage.getItem("ro_session_id");
-      if (!id) {
-        id = "s_" + Math.random().toString(36).slice(2) + Date.now().toString(36);
-        localStorage.setItem("ro_session_id", id);
-      }
-      return id;
-    } catch {
-      return "default";
-    }
-  }
   let history = [];
+
   function addBubble(role, text) {
     const el = document.createElement("div");
     el.className = "bubble " + role;
@@ -27,77 +16,67 @@
     chat.appendChild(el);
     chat.scrollTop = chat.scrollHeight;
   }
+  function setBusy(value) {
+    busy = value;
+    if (sendBtn) sendBtn.disabled = value;
+  }
+
   addBubble("ro", "سلام، رو‌ام.\nاینجام. بگو.");
   history.push({ role: "assistant", content: "سلام، رو‌ام.\nاینجام. بگو." });
+
   async function handleSend(text) {
-    const clean = (text || "").trim();
+    const clean = String(text || "").trim();
     if (!clean || busy) return;
-    busy = true;
-    if (sendBtn) sendBtn.disabled = true;
+    setBusy(true);
     if (starters) starters.classList.add("hidden");
     addBubble("user", clean);
-    history.push({ role: "user", content: clean });
     input.value = "";
-    if (statusLine) statusLine.textContent = "…";
-    let replyText = null;
-    let safetyLevel = 0;
-    let source = "local";
+    if (statusLine) statusLine.textContent = "در حال پاسخ‌گویی…";
+
     try {
       const res = await fetch("/api/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          message: clean,
-          history: history.slice(0, -1),
-          stream: false,
-          session_id: sessionId(),
-          user_id: sessionId(),
-        }),
+        body: JSON.stringify({ message: clean, history: history.slice(-12), stream: false })
       });
-      const data = await res.json();
-      if (data && data.reply) {
-        replyText = data.reply;
-        safetyLevel = data.safety || 0;
-        source = data.source || "llm";
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || typeof data.reply !== "string" || !data.reply.trim()) {
+        throw new Error(data.error || "chat_unavailable");
       }
-    } catch (e) {}
-    if (!replyText && window.RoEngine) {
-      const result = window.RoEngine.reply(clean);
-      replyText = result.text;
-      safetyLevel = (result.safety && result.safety.level) || 0;
-      source = "local";
+      addBubble("ro", data.reply);
+      history.push({ role: "user", content: clean }, { role: "assistant", content: data.reply });
+      if (history.length > 24) history = history.slice(-24);
+      const level = typeof data.safety === "number" ? data.safety : Number(data.safety?.level || 0);
+      if (statusLine) statusLine.textContent = level >= 2 ? "اولویت: ایمنی" : data.source === "llm" ? "رو · مدل" : "رو · ایمنی";
+      if (crisisBar) crisisBar.classList.toggle("hidden", level < 2);
+    } catch {
+      addBubble("ro", "الان نتونستم پاسخ معتبر رو از سرویس اصلی دریافت کنم. پاسخ جایگزین تولید نمی‌کنم تا چیزی رو به‌اشتباه به نام رو بهت نگم. لطفاً کمی بعد دوباره تلاش کن.");
+      if (statusLine) statusLine.textContent = "اتصال به سرویس برقرار نشد";
+      // Do not silently fall back to the unrelated local demo engine.
+    } finally {
+      setBusy(false);
+      if (input) input.focus();
     }
-    if (!replyText) replyText = "اینجام. دوباره بگو.";
-    addBubble("ro", replyText);
-    history.push({ role: "assistant", content: replyText });
-    if (statusLine) statusLine.textContent = safetyLevel >= 2 ? "اولویت: ایمنی" : source === "llm" ? "رو · مدل" : "رو · محلی";
-    if (crisisBar) crisisBar.classList.toggle("hidden", safetyLevel < 2);
-    busy = false;
-    if (sendBtn) sendBtn.disabled = false;
-    input.focus();
   }
-  form.addEventListener("submit", function (e) {
-    e.preventDefault();
+
+  form && form.addEventListener("submit", function (event) {
+    event.preventDefault();
     handleSend(input.value);
   });
-  if (starters) {
-    starters.addEventListener("click", function (e) {
-      const b = e.target.closest("button[data-text]");
-      if (b) handleSend(b.getAttribute("data-text"));
-    });
-  }
+  if (starters) starters.addEventListener("click", function (event) {
+    const button = event.target.closest("button[data-text]");
+    if (button) handleSend(button.getAttribute("data-text"));
+  });
+
   const btnNew = document.getElementById("btnNew");
-  if (btnNew) {
-    btnNew.addEventListener("click", function () {
-      if (window.RoEngine) window.RoEngine.reset();
-      try { localStorage.removeItem("ro_session_id"); } catch {}
-      chat.innerHTML = "";
-      history = [];
-      if (crisisBar) crisisBar.classList.add("hidden");
-      if (starters) starters.classList.remove("hidden");
-      addBubble("ro", "از نو.\nبگو.");
-      history.push({ role: "assistant", content: "از نو.\nبگو." });
-    });
-  }
-  input && input.focus();
+  if (btnNew) btnNew.addEventListener("click", function () {
+    chat.innerHTML = "";
+    history = [];
+    if (crisisBar) crisisBar.classList.add("hidden");
+    if (starters) starters.classList.remove("hidden");
+    if (statusLine) statusLine.textContent = "گفتگوی تازه";
+    addBubble("ro", "از نو.\nبگو.");
+    history.push({ role: "assistant", content: "از نو.\nبگو." });
+  });
+  if (input) input.focus();
 })();
