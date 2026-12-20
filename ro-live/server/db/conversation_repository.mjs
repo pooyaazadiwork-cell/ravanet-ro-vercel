@@ -96,7 +96,7 @@ export async function prepareTurn({
             : null
         };
       }
-      if (turn.status === "generating") {
+      if (turn.status === "generating" && Date.now() - new Date(turn.updated_at).getTime() < 120000) {
         return { duplicate: true, persisted: true, status: "generating", turnId: turn.id, conversationId: turn.conversation_id };
       }
       await db.query(
