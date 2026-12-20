@@ -26,9 +26,12 @@ PostgreSQL is the canonical persistence layer for Ravanet. This directory is the
 1. Create an empty PostgreSQL database.
 2. Set `DATABASE_URL` to the migration connection string.
 3. Run `npm run db:migrate`.
-4. Create the restricted `ro_runtime` role and apply `db/grants.example.sql` as the database owner.\n5. Run `npm test`.
+4. Create the restricted `ro_runtime` role and apply `db/grants.example.sql` as the database owner.
+5. Run `npm test`.
 
-The runtime encryption helper is `db/crypto.mjs` and uses AES-256-GCM with a random nonce, authenticated tag, and key version. Inject a keyring from a secret manager using `RO_DATA_ENCRYPTION_KEYS`; retain old versions only as long as required to decrypt data during rotation. Never use the migration URL as the runtime URL.\n\nThe migration runner is intentionally fail-closed: it refuses to run without `DATABASE_URL`, uses a migration ledger, and rejects a changed checksum for an already-applied migration.
+The runtime encryption helper is `db/crypto.mjs` and uses AES-256-GCM with a random nonce, authenticated tag, and key version. Inject a keyring from a secret manager using `RO_DATA_ENCRYPTION_KEYS`; retain old versions only as long as required to decrypt data during rotation. Never use the migration URL as the runtime URL.
+
+The migration runner is intentionally fail-closed: it refuses to run without `DATABASE_URL`, uses a migration ledger, and rejects a changed checksum for an already-applied migration.
 
 ## Runtime security contract
 - The migration/owner role is never used by the application.
