@@ -198,7 +198,7 @@ export default async function handler(req, res) {
       "conversation_not_found", "conversation_storage_consent_required",
       "duplicate_external_message", "identity_resolution_failed"
     ]);
-    if (safeErrors.has(error?.message)) {
+    if (safeErrors.has(error?.message) || ["ECONNREFUSED","ETIMEDOUT","57P03","53300","08006","08001"].includes(error?.code)) {
       const status = error.message === "conversation_not_found" ? 404 : 503;
       return json(res, status, { error: status === 404 ? "conversation_not_found" : "persistence_unavailable" });
     }
