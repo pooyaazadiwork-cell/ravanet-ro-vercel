@@ -11,7 +11,7 @@ import {
 import { retrieve, formatContext, ragStats } from "../ro-live/server/rag/retrieve.mjs";
 import { cleanMessage, cleanHistory, serverOutputTokens, isOriginAllowed } from "../ro-live/server/request_guard.mjs";
 import { buildConversationContext } from "../ro-live/server/conversation_context.mjs";
-import { classifyProductScope, outOfScopeReply } from "../ro-live/server/domain_guard.mjs";
+import { classifyProductScope, outOfScopeReply, validateResponseScope, enforceResponseScope } from "../ro-live/server/domain_guard.mjs";
 import { checkChatRateLimit } from "../ro-live/server/rate_limit.mjs";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -119,9 +119,11 @@ export default async function handler(req, res) {
     let reply = data.choices?.[0]?.message?.content || data.choices?.[0]?.text || "";
     if (typeof reply !== "string" || !reply.trim()) return jsonError(res, 502, "empty_model_response", "پاسخ مدل خالی بود؛ دوباره تلاش کن.");
     reply = postFilter(reply.trim()).slice(0, 12000);
+    const responseScope = validateResponseScope(reply);
+    if (!responseScope.allowed) reply = enforceResponseScope(reply);
     return res.status(200).json({
       reply, mode: "presence", source: "llm", model: MODEL,
-      quality: "ok", rag: ragStats(),
+      quality: responseScope.allowed ? "ok" : "scope_filtered", rag: ragStats(),
       safety: { level: safety.level, flags: safety.flags }
     });
   } catch (error) {
