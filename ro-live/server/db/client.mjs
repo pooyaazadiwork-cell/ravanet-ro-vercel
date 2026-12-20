@@ -47,12 +47,13 @@ export async function withIdentityTransaction(provider, subject, callback) {
   }
   return runTransaction(async (client) => {
     const { rows } = await client.query(
-      "SELECT ro.resolve_user_id($1,$2) AS user_id",
+      `WITH identity AS (SELECT ro.resolve_user_id($1,$2) AS user_id)
+       SELECT user_id,set_config('ro.user_id',user_id::text,true) AS context_set
+       FROM identity`,
       [provider.trim(), subject.trim()]
     );
     const userId = rows[0]?.user_id;
     if (!userId) throw new Error("identity_resolution_failed");
-    await client.query("SELECT set_config('ro.user_id',$1,true)", [userId]);
     return callback(client, userId);
   });
 }
