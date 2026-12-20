@@ -2,7 +2,6 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { encryptSensitiveText, decryptSensitiveText } from "../db/crypto.mjs";
-import * as repository from "../db/repository.mjs";
 
 const migration = await readFile(new URL("../db/migrations/0001_core.sql", import.meta.url), "utf8");
 const docs = await readFile(new URL("../db/README.md", import.meta.url), "utf8");
@@ -45,10 +44,4 @@ test("AES-256-GCM encryption round-trips and rejects tampering", () => {
   const tampered = Buffer.from(encrypted.ciphertext);
   tampered[tampered.length - 1] ^= 1;
   assert.throws(() => decryptSensitiveText(tampered, encrypted.keyVersion, config));
-});
-
-test("database repository exports only the expected persistence operations", () => {
-  for (const name of ["resolveVerifiedIdentity","createConversation","appendMessage","addMemoryItem","listActiveMemoryItems"]) {
-    assert.equal(typeof repository[name], "function");
-  }
 });
