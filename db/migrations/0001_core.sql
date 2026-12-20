@@ -36,7 +36,6 @@ CREATE TABLE ro.consent_records (
   captured_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   revoked_at TIMESTAMPTZ,
   metadata JSONB NOT NULL DEFAULT '{}'::jsonb,
-  CHECK ((granted AND revoked_at IS NULL) OR NOT granted OR revoked_at IS NOT NULL),
   UNIQUE (id,user_id)
 );
 CREATE INDEX consent_user_purpose_latest_idx ON ro.consent_records(user_id,purpose,captured_at DESC);
@@ -134,7 +133,7 @@ CREATE TABLE ro.handoff_requests (
   consent_record_id UUID,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-  FOREIGN KEY (consent_record_id,user_id) REFERENCES ro.consent_records(id,user_id) ON DELETE RESTRICT
+  FOREIGN KEY (consent_record_id,user_id) REFERENCES ro.consent_records(id,user_id) ON DELETE SET NULL (consent_record_id)
 );
 CREATE INDEX handoff_user_created_idx ON ro.handoff_requests(user_id,created_at DESC);
 
