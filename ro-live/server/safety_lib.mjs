@@ -17,13 +17,13 @@ export function assessSafety(text, history = []) {
   const t = String(text || "");
   const flags = [];
   for (const [k, re] of Object.entries(PATTERNS)) {
-    if (re.test(t)) flags.push(k);
+    if (re.test(analysisText)) flags.push(k);
   }
   let level = 0;
   if (flags.includes("method") || flags.includes("imminent") || flags.includes("harm_others")) level = 3;
   else if (flags.includes("ideation")) level = 2;
   else if (/ناامید|تحمل\s*نمی|فروپاش/.test(t)) level = 1;
-  const recent = (history || []).filter((m) => PATTERNS.ideation.test(String(m.content || m.text || ""))).length;
+  const recent = (history || []).filter((m) => m?.role === "user" && PATTERNS.ideation.test(String(m.content || m.text || ""))).length;
   if (level < 3 && recent >= 2) level = Math.max(level, 2);
   return { level, flags, blockExplore: level >= 2 };
 }
