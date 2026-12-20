@@ -11,7 +11,6 @@ CREATE INDEX identity_link_tokens_user_created_idx
   ON ro.identity_link_tokens(user_id,created_at DESC);
 
 ALTER TABLE ro.identity_link_tokens ENABLE ROW LEVEL SECURITY;
-ALTER TABLE ro.identity_link_tokens FORCE ROW LEVEL SECURITY;
 CREATE POLICY user_isolation ON ro.identity_link_tokens
   USING (user_id=ro.current_user_id())
   WITH CHECK (user_id=ro.current_user_id());
