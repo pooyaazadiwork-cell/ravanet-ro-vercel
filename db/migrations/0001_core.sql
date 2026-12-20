@@ -36,7 +36,8 @@ CREATE TABLE ro.consent_records (
   captured_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   revoked_at TIMESTAMPTZ,
   metadata JSONB NOT NULL DEFAULT '{}'::jsonb,
-  CHECK ((granted AND revoked_at IS NULL) OR NOT granted OR revoked_at IS NOT NULL)
+  CHECK ((granted AND revoked_at IS NULL) OR NOT granted OR revoked_at IS NOT NULL),
+  UNIQUE (id,user_id)
 );
 CREATE INDEX consent_user_purpose_latest_idx ON ro.consent_records(user_id,purpose,captured_at DESC);
 
@@ -47,13 +48,14 @@ CREATE TABLE ro.conversations (
   status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active','archived','deleted')),
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-  deleted_at TIMESTAMPTZ
+  deleted_at TIMESTAMPTZ,
+  UNIQUE (id,user_id)
 );
 CREATE INDEX conversations_user_updated_idx ON ro.conversations(user_id,updated_at DESC) WHERE deleted_at IS NULL;
 
 CREATE TABLE ro.messages (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  conversation_id UUID NOT NULL REFERENCES ro.conversations(id) ON DELETE CASCADE,
+  conversation_id UUID NOT NULL,
   user_id UUID NOT NULL REFERENCES ro.users(id) ON DELETE CASCADE,
   role TEXT NOT NULL CHECK (role IN ('user','assistant','system','professional')),
   body_ciphertext BYTEA NOT NULL,
@@ -61,7 +63,8 @@ CREATE TABLE ro.messages (
   safety_level SMALLINT NOT NULL DEFAULT 0 CHECK (safety_level BETWEEN 0 AND 4),
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   deleted_at TIMESTAMPTZ,
-  UNIQUE (id,user_id)
+  UNIQUE (id,user_id),
+  FOREIGN KEY (conversation_id,user_id) REFERENCES ro.conversations(id,user_id) ON DELETE CASCADE
 );
 CREATE INDEX messages_conversation_created_idx ON ro.messages(conversation_id,created_at) WHERE deleted_at IS NULL;
 CREATE INDEX messages_user_created_idx ON ro.messages(user_id,created_at DESC);
@@ -128,9 +131,10 @@ CREATE TABLE ro.handoff_requests (
   status TEXT NOT NULL DEFAULT 'draft' CHECK (status IN ('draft','consented','submitted','accepted','declined','cancelled','closed')),
   user_note_ciphertext BYTEA,
   encryption_key_version TEXT,
-  consent_record_id UUID REFERENCES ro.consent_records(id) ON DELETE RESTRICT,
+  consent_record_id UUID,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  FOREIGN KEY (consent_record_id,user_id) REFERENCES ro.consent_records(id,user_id) ON DELETE RESTRICT
 );
 CREATE INDEX handoff_user_created_idx ON ro.handoff_requests(user_id,created_at DESC);
 
