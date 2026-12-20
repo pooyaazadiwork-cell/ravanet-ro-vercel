@@ -39,10 +39,10 @@ export function outOfScopeReply() {
  * Only rejects unmistakable task execution (code or worked calculations);
  * numbered coping steps and 4-7-8 breathing remain valid.
  */
-const CODE_OUTPUT = new RegExp("\\x60\\x60\\x60[\\\\s\\\\S]*?\\x60\\x60\\x60|^\\\\s*(?:const|let|var|function|class|import\\\\s+.+\\\\s+from|export\\\\s+|def\\\\s+\\\\w+\\\\s*\\\\(|print\\\\s*\\\\(|console\\\\.log\\\\s*\\\\(|SELECT\\\\s+.+\\\\s+FROM)\\\\b", "im");
-const MATH_OUTPUT = /\\\\(?:frac|sqrt|begin\\{(?:equation|align|math)\\})|(?:^|\\n)\\s*(?:حل|مراحل حل|معادله|معادلة)\\s*[:：]/i;
-const EQUATION_OUTPUT = /(?:\\b[a-z]\\s*=\\s*[-+]?\\d+(?:\\.\\d+)?|[-+]?\\d+\\s*[+\\-*/×÷]\\s*[-+]?\\d+\\s*=\\s*[-+]?\\d+)/i;
-const MATH_EXPLANATION = /(?:ابتدا|اول)\\s*(?:دو طرف|طرفین)\\s*(?:را|رو)?\\s*(?:تقسیم|ضرب|جمع|منها)/i;
+const CODE_OUTPUT = /\x60{3}[\s\S]*?\x60{3}|^\s*(?:const|let|var|function|class|import\s+.+\s+from|export\s+|def\s+\w+\s*\(|print\s*\(|console\.log\s*\(|SELECT\s+.+\s+FROM)\b/im;
+const MATH_OUTPUT = /\\(?:frac|sqrt|begin\{(?:equation|align|math)\})|(?:^|\n)\s*(?:حل|مراحل حل|معادله|معادلة)\s*[:：]/i;
+const EQUATION_OUTPUT = /(?:\b[a-z]\s*=\s*[-+]?\d+(?:\.\d+)?|[-+]?\d+\s*[+\-*/×÷]\s*[-+]?\d+\s*=\s*[-+]?\d+)/i;
+const MATH_EXPLANATION = /(?:ابتدا|اول)\s*(?:دو طرف|طرفین)\s*(?:را|رو)?\s*(?:تقسیم|ضرب|جمع|منها)/i;
 
 export function validateResponseScope(reply) {
   const text = String(reply ?? "").trim();
