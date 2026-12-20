@@ -33,7 +33,7 @@ The runtime encryption helper is `db/crypto.mjs` and uses AES-256-GCM with a ran
 
 The migration runner is intentionally fail-closed: it refuses to run without `DATABASE_URL`, uses a migration ledger, and rejects a changed checksum for an already-applied migration.
 
-## Runtime security contract
+## Shared chat pipeline\n\nAll channels call the same server endpoint, `POST /api/chat-v2`; none connects to PostgreSQL directly. See `docs/CHAT_PIPELINE.md` for the signed identity contract, cross-channel identity linking, bounded context retrieval, idempotency and the request lifecycle. Migration `0002_shared_identity_and_turns.sql` adds the cross-channel identity map and turn ledger.\n\n## Runtime security contract
 - The migration/owner role is never used by the application.
 - The runtime role must not own tables and must not have `BYPASSRLS`.
 - Authenticate the user server-side; map the verified provider subject to `ro.users.id`.
