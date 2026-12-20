@@ -19,8 +19,8 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.join(__dirname, "..");
 const PORT = Number(process.env.PORT || 8787);
 const API_KEY = process.env.RO_LLM_API_KEY || process.env.OPENAI_API_KEY || "";
-const BASE_URL = (process.env.RO_LLM_BASE_URL || "https://api.openai.com/v1").replace(/\/$/, "");
-const MODEL = process.env.RO_LLM_MODEL || "gpt-4o-mini";
+const BASE_URL = (process.env.RO_LLM_BASE_URL || "").replace(/\/$/, "");
+const MODEL = process.env.RO_LLM_MODEL || "";
 const SYSTEM = fs.readFileSync(path.join(__dirname, "system_prompt_v5.txt"), "utf8");
 
 const hits = new Map();
@@ -33,18 +33,6 @@ function rateLimit(ip) {
   return true;
 }
 
-const sessions = new Map();
-const personSessions = new Map();
-function getForm(id) {
-  id = id || "default";
-  if (!sessions.has(id)) sessions.set(id, emptyFormulation());
-  return sessions.get(id);
-}
-function getPerson(id) {
-  id = id || "default";
-  if (!personSessions.has(id)) personSessions.set(id, emptyPersonModel());
-  return personSessions.get(id);
-}
 
 const MIME = {
   ".html": "text/html; charset=utf-8",
@@ -114,9 +102,9 @@ function buildMessages(history, userText, form, person) {
 }
 
 async function callLLM(messages) {
-  if (!API_KEY) {
+  if (!API_KEY || !BASE_URL || !MODEL) {
     const err = new Error("NO_API_KEY");
-    err.code = "NO_API_KEY";
+    err.code = "MODEL_NOT_CONFIGURED";
     throw err;
   }
   const r = await fetch(`${BASE_URL}/chat/completions`, {
@@ -155,7 +143,7 @@ const server = http.createServer(async (req, res) => {
   if (req.method === "GET" && req.url.startsWith("/api/health")) {
     res.writeHead(200, { "Content-Type": "application/json" });
     return res.end(JSON.stringify({
-      ok: true, phase: "product-ops", llm: Boolean(API_KEY), model: API_KEY ? MODEL : null,
+      ok: true, phase: "product-ops", llm: Boolean(API_KEY && BASE_URL && MODEL),
       streaming: true, safetyLib: true, personModel: true, empathySkills: true, rag: ragStats(),
     }));
   }
@@ -205,8 +193,6 @@ const server = http.createServer(async (req, res) => {
       }
       const userText = cleanMessage(rawText);
       const history = cleanHistory(payload.history);
-      const sessionId = String(payload.session_id || payload.sessionId || "default");
-
       if (!userText) {
         res.writeHead(400, { "Content-Type": "application/json" });
         return res.end(JSON.stringify({ error: "empty message" }));
@@ -233,10 +219,14 @@ const server = http.createServer(async (req, res) => {
         res.writeHead(200, { "Content-Type": "application/json" });
         return res.end(JSON.stringify({ reply: outOfScopeReply(), mode: "out_of_scope", source: "domain_guard", scope: scope.reason }));
       }
-      const form = getForm(sessionId);
+      const form = emptyFormulation();
+      const person = emptyPersonModel();
+      for (const prior of history) if (prior.role === "user") {
+        updateFormulation(form, prior.content);
+        updatePersonModel(person, prior.content);
+      }
       updateFormulation(form, userText);
-      const person = getPerson(sessionId);
-      updatePersonModel(person, userText, history);
+      updatePersonModel(person, userText);
       const { messages, ragIds, ragHits } = buildMessages(history, userText, form, person);
 
       try {
@@ -247,7 +237,7 @@ const server = http.createServer(async (req, res) => {
           rag: ragIds, ragPreview: ragHits.map((c) => c.title),
         }));
       } catch (e) {
-        if (e.code === "NO_API_KEY") {
+        if (e.code === "MODEL_NOT_CONFIGURED") {
           res.writeHead(200, { "Content-Type": "application/json" });
           return res.end(JSON.stringify({ reply: null, fallback: true, error: "NO_API_KEY", rag: ragIds }));
         }
@@ -268,5 +258,5 @@ const server = http.createServer(async (req, res) => {
 });
 
 server.listen(PORT, "0.0.0.0", () => {
-  console.log(`Ro http://0.0.0.0:${PORT} llm=${Boolean(API_KEY)} model=${MODEL}`);
+  console.log(`Ro http://0.0.0.0:${PORT} llm=${Boolean(API_KEY && BASE_URL && MODEL)}`);
 });
