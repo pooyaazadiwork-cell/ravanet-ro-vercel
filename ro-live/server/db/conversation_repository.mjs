@@ -41,7 +41,6 @@ export async function prepareTurn({
   if (conversationId !== null && !UUID.test(conversationId)) throw new Error("invalid_conversation_id");
   if (externalMessageId !== null) requiredText(externalMessageId, "external_message_id_invalid", 255);
 
-  const encrypted = encryptSensitiveText(userText);
   const safeHistoryLimit = Math.min(20, Math.max(1, Number(historyLimit) || 16));
   const safeMemoryLimit = Math.min(20, Math.max(0, Number(memoryLimit) || 12));
 
