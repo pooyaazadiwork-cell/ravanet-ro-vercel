@@ -42,7 +42,10 @@ const second = await chat(secondMessage, [
   { role: "user", content: firstMessage },
   { role: "assistant", content: first.reply }
 ]);
-if (second.source !== "llm" || !second.reply) throw new Error("Continuity request failed");
+if (second.source !== "llm" || !second.reply) {
+  console.log("Continuity diagnostic", { source: second.source || null, mode: second.mode || null, error: second.error || null, hasReply: Boolean(second.reply) });
+  throw new Error("Continuity request failed");
+}
 if (/من رو هستم|همراه هوشمند روانت/.test(second.reply)) throw new Error("Possible conversation re-introduction on follow-up");
 console.log("PASS conversation continuity");
 
