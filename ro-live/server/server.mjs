@@ -7,6 +7,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { retrieve, formatContext, ragStats } from "./rag/retrieve.mjs";
+import { classifyProductScope, outOfScopeReply } from "./domain_guard.mjs";
 import { assessSafety, crisisReply, postFilter, boundaryReply } from "./safety_lib.mjs";
 import { logSafetyEvent, safetyLogStats } from "./safety_log.mjs";
 import { emptyFormulation, updateFormulation, buildHandoff } from "./handoff.mjs";
@@ -237,11 +238,6 @@ const server = http.createServer(async (req, res) => {
         return res.end(JSON.stringify({ error: "empty message" }));
       }
 
-      const form = getForm(sessionId);
-      updateFormulation(form, userText);
-      const person = getPerson(sessionId);
-      updatePersonModel(person, userText, history);
-
       const pre = assessSafety(userText, history);
       if (pre.level < 2) {
         const bound = boundaryReply(pre.flags);
@@ -258,8 +254,16 @@ const server = http.createServer(async (req, res) => {
         return res.end(JSON.stringify({ reply, mode: "crisis", safety: pre.level, source: "safety" }));
       }
 
+      const scope = classifyProductScope(userText);
+      if (!scope.allowed) {
+        res.writeHead(200, { "Content-Type": "application/json" });
+        return res.end(JSON.stringify({ reply: outOfScopeReply(), mode: "out_of_scope", source: "domain_guard", scope: scope.reason }));
+      }
+      const form = getForm(sessionId);
+      updateFormulation(form, userText);
+      const person = getPerson(sessionId);
+      updatePersonModel(person, userText, history);
       const { messages, ragIds, ragHits } = buildMessages(history, userText, userId, form, person);
-      if (userText.length > 24) upsertMemory(userId, { theme: userText.slice(0, 80) });
 
       try {
         const reply = postFilter(await callLLM(messages));
