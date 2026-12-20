@@ -13,9 +13,7 @@ import { logSafetyEvent, safetyLogStats } from "./safety_log.mjs";
 import { emptyFormulation, updateFormulation, buildHandoff } from "./handoff.mjs";
 import { matchTherapists, listTherapists } from "./matching.mjs";
 import { emptyPersonModel, updatePersonModel, formatPersonContext } from "./person_model.mjs";
-import {
-  getMemory, setConsent, upsertMemory, clearMemory, formatMemoryForPrompt, memoryStats,
-} from "./memory_store.mjs";
+import { isOriginAllowed } from "./request_guard.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.join(__dirname, "..");
@@ -79,7 +77,12 @@ function serveStatic(req, res) {
 function readJson(req) {
   return new Promise((resolve, reject) => {
     const chunks = [];
-    req.on("data", (c) => chunks.push(c));
+    let size = 0;
+    req.on("data", (c) => {
+      size += c.length;
+      if (size > 65536) { reject(new Error("payload_too_large")); req.destroy(); return; }
+      chunks.push(c);
+    });
     req.on("end", () => {
       try {
         resolve(JSON.parse(Buffer.concat(chunks).toString("utf8") || "{}"));
@@ -91,7 +94,7 @@ function readJson(req) {
   });
 }
 
-function buildMessages(history, userText, userId, form, person) {
+function buildMessages(history, userText, form, person) {
   const messages = (history || [])
     .filter((m) => m && (m.role === "user" || m.role === "assistant" || m.role === "ro"))
     .slice(-16)
@@ -102,7 +105,6 @@ function buildMessages(history, userText, userId, form, person) {
   const ragHits = retrieve(userText, 4);
   const extras = [
     formatPersonContext(person, form),
-    formatMemoryForPrompt(userId),
     formatContext(ragHits),
   ].filter(Boolean);
   let userPayload = userText;
@@ -136,8 +138,13 @@ async function callLLM(messages) {
 }
 
 const server = http.createServer(async (req, res) => {
-  res.setHeader("Access-Control-Allow-Origin", "*");
-  res.setHeader("Access-Control-Allow-Headers", "Content-Type");
+  const origin = req.headers.origin;
+  if (!isOriginAllowed(origin, req.headers.host, process.env.RO_ALLOWED_ORIGINS || "")) {
+    res.writeHead(403, { "Content-Type": "application/json" });
+    return res.end(JSON.stringify({ error: "origin_not_allowed" }));
+  }
+  if (origin) { res.setHeader("Access-Control-Allow-Origin", origin); res.setHeader("Vary", "Origin"); }
+  res.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization");
   res.setHeader("Access-Control-Allow-Methods", "GET,POST,OPTIONS");
   if (req.method === "OPTIONS") {
     res.writeHead(204);
@@ -153,6 +160,11 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (req.method === "GET" && req.url.startsWith("/api/person")) {
+    res.writeHead(503, { "Content-Type": "application/json" });
+    return res.end(JSON.stringify({ error: "authenticated_identity_required" }));
+  }
+
+  if (req.method === "GET" && req.url.startsWith("/api/person-legacy-disabled")) {
     const u = new URL(req.url, "http://x");
     const sessionId = u.searchParams.get("session_id") || "default";
     res.writeHead(200, { "Content-Type": "application/json; charset=utf-8" });
@@ -165,6 +177,11 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (req.method === "POST" && req.url.startsWith("/api/match")) {
+    res.writeHead(503, { "Content-Type": "application/json" });
+    return res.end(JSON.stringify({ error: "authenticated_identity_required" }));
+  }
+
+  if (req.method === "POST" && req.url.startsWith("/api/match-legacy-disabled")) {
     try {
       const payload = await readJson(req);
       const form = getForm(payload.session_id || "default");
@@ -178,6 +195,11 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (req.method === "POST" && req.url.startsWith("/api/handoff")) {
+    res.writeHead(503, { "Content-Type": "application/json" });
+    return res.end(JSON.stringify({ error: "authenticated_identity_required" }));
+  }
+
+  if (req.method === "POST" && req.url.startsWith("/api/handoff-legacy-disabled")) {
     try {
       const payload = await readJson(req);
       const sessionId = String(payload.session_id || "default");
@@ -196,6 +218,11 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (req.method === "POST" && req.url.startsWith("/api/memory/consent")) {
+    res.writeHead(503, { "Content-Type": "application/json" });
+    return res.end(JSON.stringify({ error: "authenticated_identity_and_postgres_required" }));
+  }
+
+  if (req.method === "POST" && req.url.startsWith("/api/memory/consent-legacy-disabled")) {
     try {
       const payload = await readJson(req);
       const memory = setConsent(payload.user_id || "default", Boolean(payload.consent));
@@ -208,6 +235,11 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (req.method === "POST" && req.url.startsWith("/api/session/reset")) {
+    res.writeHead(503, { "Content-Type": "application/json" });
+    return res.end(JSON.stringify({ error: "authenticated_identity_required" }));
+  }
+
+  if (req.method === "POST" && req.url.startsWith("/api/session/reset-legacy-disabled")) {
     try {
       const payload = await readJson(req);
       const sessionId = String(payload.session_id || "default");
@@ -232,7 +264,7 @@ const server = http.createServer(async (req, res) => {
       const userText = String(payload.message || "").trim();
       const history = Array.isArray(payload.history) ? payload.history : [];
       const sessionId = String(payload.session_id || payload.sessionId || "default");
-      const userId = String(payload.user_id || payload.userId || sessionId);
+
       if (!userText) {
         res.writeHead(400, { "Content-Type": "application/json" });
         return res.end(JSON.stringify({ error: "empty message" }));
@@ -263,7 +295,7 @@ const server = http.createServer(async (req, res) => {
       updateFormulation(form, userText);
       const person = getPerson(sessionId);
       updatePersonModel(person, userText, history);
-      const { messages, ragIds, ragHits } = buildMessages(history, userText, userId, form, person);
+      const { messages, ragIds, ragHits } = buildMessages(history, userText, form, person);
 
       try {
         const reply = postFilter(await callLLM(messages));
