@@ -1,7 +1,5 @@
 -- Ravanet PostgreSQL Core v1
 -- Apply with scripts/db-migrate.mjs. No user passwords or plaintext mental-health content are stored.
-BEGIN;
-
 CREATE SCHEMA IF NOT EXISTS ro;
 CREATE TABLE IF NOT EXISTS ro.schema_migrations (
   version TEXT PRIMARY KEY,
@@ -81,7 +79,7 @@ CREATE TABLE ro.memory_items (
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   expires_at TIMESTAMPTZ,
-  FOREIGN KEY (source_message_id,user_id) REFERENCES ro.messages(id,user_id) ON DELETE SET NULL
+  FOREIGN KEY (source_message_id,user_id) REFERENCES ro.messages(id,user_id) ON DELETE SET NULL (source_message_id)
 );
 CREATE INDEX memory_user_kind_status_idx ON ro.memory_items(user_id,kind,status,updated_at DESC);
 
@@ -167,9 +165,34 @@ BEGIN
 END $$;
 
 ALTER TABLE ro.users ENABLE ROW LEVEL SECURITY;
-ALTER TABLE ro.users FORCE ROW LEVEL SECURITY;
 CREATE POLICY user_identity_isolation ON ro.users
   USING (id = ro.current_user_id()) WITH CHECK (id = ro.current_user_id());
+
+-- Resolve/create the local user mapping only after the API has validated the
+-- external provider's signed identity. The function owner is the table owner;
+-- users intentionally does not FORCE RLS so this narrow function can resolve
+-- identity before a per-user transaction context exists.
+CREATE OR REPLACE FUNCTION ro.resolve_user_id(p_provider TEXT, p_subject TEXT)
+RETURNS UUID
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, ro
+AS $
+DECLARE resolved_id UUID;
+BEGIN
+  IF p_provider IS NULL OR length(trim(p_provider)) NOT BETWEEN 1 AND 64
+     OR p_subject IS NULL OR length(trim(p_subject)) NOT BETWEEN 1 AND 255 THEN
+    RAISE EXCEPTION 'invalid_identity_mapping';
+  END IF;
+  INSERT INTO ro.users(auth_provider, auth_subject)
+  VALUES (trim(p_provider), trim(p_subject))
+  ON CONFLICT (auth_provider, auth_subject)
+  DO UPDATE SET updated_at = now()
+  RETURNING id INTO resolved_id;
+  RETURN resolved_id;
+END;
+$;
+REVOKE ALL ON FUNCTION ro.resolve_user_id(TEXT,TEXT) FROM PUBLIC;
 
 ALTER TABLE ro.therapist_profiles ENABLE ROW LEVEL SECURITY;
 CREATE POLICY verified_therapists_read ON ro.therapist_profiles
@@ -180,4 +203,3 @@ ALTER TABLE ro.audit_events FORCE ROW LEVEL SECURITY;
 CREATE POLICY audit_owner_insert ON ro.audit_events
   FOR INSERT WITH CHECK (actor_user_id = ro.current_user_id());
 
-COMMIT;
