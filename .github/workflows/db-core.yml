@@ -1,0 +1,48 @@
+name: Ravanet PostgreSQL Core
+on:
+  pull_request:
+    branches: [main, ro-product-hardening-1.9]
+  push:
+    branches: [ro-data-core-2.0]
+  workflow_dispatch:
+
+jobs:
+  database-core:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: ravanet
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d ravanet"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm install
+      - run: npm test
+      - name: Check database module syntax
+        run: |
+          node --check ro-live/server/db/client.mjs
+          node --check ro-live/server/db/consent_repository.mjs
+          node --check db/repository.mjs
+          node --check db/crypto.mjs
+          node --check scripts/db-migrate.mjs
+          node --check db/tests/rls_smoke.mjs
+      - name: Apply PostgreSQL migrations
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/ravanet
+        run: npm run db:migrate
+      - name: Verify least-privilege RLS isolation
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/ravanet
+        run: node db/tests/rls_smoke.mjs

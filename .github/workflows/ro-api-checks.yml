@@ -2,7 +2,7 @@ name: Ro quality gates
 on:
   pull_request:
   push:
-    branches: [main, "ai-core-hardening-*", "ro-conversation-*", "ro-product-*"]
+    branches: [main, "ai-core-hardening-*", "ro-conversation-*", "ro-product-*", "ro-data-core-*"]
 jobs:
   test:
     runs-on: ubuntu-latest
@@ -11,10 +11,15 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - run: npm install
       - run: npm test
       - name: Syntax checks
         run: |
           node --check api/chat.js
+          node --check api/chat-v2.js
+          node --check api/identity/link-token.js
+          node --check ro-live/server/identity_assertion.mjs
+          node --check ro-live/server/db/conversation_repository.mjs
           node --check api/health.js
           node --check api/telegram.js
           node --check ro-live/server/domain_guard.mjs
@@ -23,6 +28,12 @@ jobs:
           node --check ro-live/server/safety_lib.mjs
           node --check ro-live/server/rate_limit.mjs
           node --check ro-live/server/server.mjs
+          node --check ro-live/server/db/client.mjs
+          node --check ro-live/server/db/consent_repository.mjs
+          node --check db/repository.mjs
+          node --check db/crypto.mjs
+          node --check scripts/db-migrate.mjs
+          node --check db/tests/rls_smoke.mjs
       - name: Offline regression evaluations
         run: |
           node ro-live/server/eval_full.mjs
