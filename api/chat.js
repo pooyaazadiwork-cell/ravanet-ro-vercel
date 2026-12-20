@@ -12,6 +12,7 @@ import { retrieve, formatContext, ragStats } from "../ro-live/server/rag/retriev
 import { cleanMessage, cleanHistory, serverOutputTokens, isOriginAllowed } from "../ro-live/server/request_guard.mjs";
 import { buildConversationContext } from "../ro-live/server/conversation_context.mjs";
 import { classifyProductScope, outOfScopeReply } from "../ro-live/server/domain_guard.mjs";
+import { checkChatRateLimit } from "../ro-live/server/rate_limit.mjs";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const SYSTEM = (() => {
@@ -81,6 +82,12 @@ export default async function handler(req, res) {
     }
     const scope = classifyProductScope(userText);
     if (!scope.allowed) return res.status(200).json({ reply: outOfScopeReply(), mode: "out_of_scope", source: "domain_guard", scope: scope.reason });
+
+    const clientIp = String(req.headers?.["x-forwarded-for"] || req.socket?.remoteAddress || "unknown").split(",")[0].trim();
+    let rate;
+    try { rate = await checkChatRateLimit(clientIp); }
+    catch { return jsonError(res, 503, "rate_limit_unavailable", "سرویس موقتاً در دسترس نیست؛ کمی بعد دوباره تلاش کن."); }
+    if (!rate.allowed) return jsonError(res, 429, "rate_limited", "تعداد درخواست‌ها در این بازه زیاد شده؛ کمی بعد دوباره تلاش کن.");
 
     const API_KEY = process.env.RO_LLM_API_KEY || process.env.RO_API_KEY || process.env.DEEPSEEK_API_KEY || process.env.OPENAI_API_KEY || "";
     let BASE_URL = (process.env.RO_LLM_BASE_URL || process.env.RO_BASE_URL || process.env.DEEPSEEK_BASE_URL || process.env.OPENAI_BASE_URL || "").replace(/\/+$/, "");
