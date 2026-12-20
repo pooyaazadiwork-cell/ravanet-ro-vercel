@@ -9,7 +9,7 @@ import {
   assessSafety, crisisReply, boundaryReply, postFilter
 } from "../ro-live/server/safety_lib.mjs";
 import { retrieve, formatContext, ragStats } from "../ro-live/server/rag/retrieve.mjs";
-import { cleanMessage, cleanHistory, serverOutputTokens, isOriginAllowed } from "../ro-live/server/request_guard.mjs";
+import { cleanMessage, cleanHistory, serverOutputTokens, isOriginAllowed, getClientIp } from "../ro-live/server/request_guard.mjs";
 import { buildConversationContext } from "../ro-live/server/conversation_context.mjs";
 import { classifyProductScope, outOfScopeReply, validateResponseScope, enforceResponseScope } from "../ro-live/server/domain_guard.mjs";
 import { checkChatRateLimit } from "../ro-live/server/rate_limit.mjs";
@@ -83,7 +83,7 @@ export default async function handler(req, res) {
     const scope = classifyProductScope(userText);
     if (!scope.allowed) return res.status(200).json({ reply: outOfScopeReply(), mode: "out_of_scope", source: "domain_guard", scope: scope.reason });
 
-    const clientIp = String(req.headers?.["x-forwarded-for"] || req.socket?.remoteAddress || "unknown").split(",")[0].trim();
+    const clientIp = getClientIp(req);
     let rate;
     try { rate = await checkChatRateLimit(clientIp); }
     catch { return jsonError(res, 503, "rate_limit_unavailable", "سرویس موقتاً در دسترس نیست؛ کمی بعد دوباره تلاش کن."); }
