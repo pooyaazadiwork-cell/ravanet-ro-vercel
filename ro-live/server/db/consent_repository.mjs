@@ -29,3 +29,18 @@ export async function hasCurrentConsent(db, purpose) {
   );
   return rows[0]?.granted === true;
 }
+
+
+/** Fetch the latest decisions for multiple purposes with one indexed query. */
+export async function getCurrentConsents(db, purposes = ["conversation_storage","memory_storage"]) {
+  const allowed = purposes.filter(purpose => PURPOSES.has(purpose));
+  if (!allowed.length) return {};
+  const { rows } = await db.query(
+    `SELECT DISTINCT ON (purpose) purpose,granted
+     FROM ro.consent_records
+     WHERE user_id=ro.current_user_id() AND purpose=ANY($1::text[])
+     ORDER BY purpose,captured_at DESC`,
+    [allowed]
+  );
+  return Object.fromEntries(rows.map(row => [row.purpose, row.granted === true]));
+}
