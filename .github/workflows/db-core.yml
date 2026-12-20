@@ -36,10 +36,5 @@ jobs:
         run: npm run db:migrate
       - name: Verify least-privilege RLS isolation
         env:
-          PGPASSWORD: postgres
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y postgresql-client
-          psql -h localhost -U postgres -d ravanet -v ON_ERROR_STOP=1 -c "CREATE ROLE ro_runtime LOGIN"
-          psql -h localhost -U postgres -d ravanet -v ON_ERROR_STOP=1 -f db/grants.example.sql
-          psql -h localhost -U postgres -d ravanet -v ON_ERROR_STOP=1 -c "SET ROLE ro_runtime" -f db/tests/rls_smoke.sql
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/ravanet
+        run: node db/tests/rls_smoke.mjs
