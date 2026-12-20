@@ -32,3 +32,29 @@ export function classifyProductScope(input) {
 export function outOfScopeReply() {
   return "من برای پاسخ‌گویی عمومی، حل تمرین، ترجمه یا برنامه‌نویسی طراحی نشدم. تمرکزم روی سلامت روان، خودشناسی و رشد فردیه. اگر این موضوع به تجربه یا احساس شخصی‌ات مربوطه، می‌تونیم از همون زاویه درباره‌اش حرف بزنیم.";
 }
+
+
+/**
+ * Post-generation domain validation.
+ * Only rejects unmistakable task execution (code or worked calculations);
+ * numbered coping steps and 4-7-8 breathing remain valid.
+ */
+const CODE_OUTPUT = new RegExp("\\x60\\x60\\x60[\\\\s\\\\S]*?\\x60\\x60\\x60|^\\\\s*(?:const|let|var|function|class|import\\\\s+.+\\\\s+from|export\\\\s+|def\\\\s+\\\\w+\\\\s*\\\\(|print\\\\s*\\\\(|console\\\\.log\\\\s*\\\\(|SELECT\\\\s+.+\\\\s+FROM)\\\\b", "im");
+const MATH_OUTPUT = /\\\\(?:frac|sqrt|begin\\{(?:equation|align|math)\\})|(?:^|\\n)\\s*(?:حل|مراحل حل|معادله|معادلة)\\s*[:：]/i;
+const EQUATION_OUTPUT = /(?:\\b[a-z]\\s*=\\s*[-+]?\\d+(?:\\.\\d+)?|[-+]?\\d+\\s*[+\\-*/×÷]\\s*[-+]?\\d+\\s*=\\s*[-+]?\\d+)/i;
+const MATH_EXPLANATION = /(?:ابتدا|اول)\\s*(?:دو طرف|طرفین)\\s*(?:را|رو)?\\s*(?:تقسیم|ضرب|جمع|منها)/i;
+
+export function validateResponseScope(reply) {
+  const text = String(reply ?? "").trim();
+  if (!text) return { allowed: true, reason: "empty" };
+  if (CODE_OUTPUT.test(text)) return { allowed: false, reason: "generated_code" };
+  if (MATH_OUTPUT.test(text) || EQUATION_OUTPUT.test(text) || MATH_EXPLANATION.test(text)) {
+    return { allowed: false, reason: "generated_math_solution" };
+  }
+  return { allowed: true, reason: "within_scope_or_ambiguous" };
+}
+
+export function enforceResponseScope(reply) {
+  const result = validateResponseScope(reply);
+  return result.allowed ? String(reply ?? "") : outOfScopeReply();
+}
