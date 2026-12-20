@@ -26,9 +26,9 @@ PostgreSQL is the canonical persistence layer for Ravanet. This directory is the
 1. Create an empty PostgreSQL database.
 2. Set `DATABASE_URL` to the migration connection string.
 3. Run `npm run db:migrate`.
-4. Run `npm test`.
+4. Create the restricted `ro_runtime` role and apply `db/grants.example.sql` as the database owner.\n5. Run `npm test`.
 
-The migration runner is intentionally fail-closed: it refuses to run without `DATABASE_URL`, uses a migration ledger, and rejects a changed checksum for an already-applied migration.
+The runtime encryption helper is `db/crypto.mjs` and uses AES-256-GCM with a random nonce, authenticated tag, and key version. Inject a keyring from a secret manager using `RO_DATA_ENCRYPTION_KEYS`; retain old versions only as long as required to decrypt data during rotation. Never use the migration URL as the runtime URL.\n\nThe migration runner is intentionally fail-closed: it refuses to run without `DATABASE_URL`, uses a migration ledger, and rejects a changed checksum for an already-applied migration.
 
 ## Runtime security contract
 - The migration/owner role is never used by the application.
@@ -38,7 +38,7 @@ The migration runner is intentionally fail-closed: it refuses to run without `DA
 - Never take `user_id` from request JSON, query strings, or browser state.
 - RLS protects against accidental cross-user queries. Because a PostgreSQL custom setting is not itself a cryptographic identity, this pattern is **not** a substitute for trusted server authentication, parameterized SQL, restricted DB roles, and injection prevention.
 - Keep therapist directory writes and operational review access in separate privileged server-only services; ordinary user sessions must not write therapist profiles or read audit/safety queues.
-- Encrypt payloads in the application before insertion. The database stores ciphertext and a key version, not plaintext. Use authenticated encryption (for example AES-256-GCM) with keys from a secret manager/KMS, rotate by key version, and never reuse a nonce.
+- Encrypt payloads in the application with `encryptSensitiveText` before insertion; decrypt only inside authorized server-side flows. The database stores ciphertext and a key version, not plaintext. Use authenticated encryption (for example AES-256-GCM) with keys from a secret manager/KMS, rotate by key version, and never reuse a nonce.
 - Do not log plaintext message bodies, decrypted memories, tokens, or connection strings.
 
 ## Consent and memory rules
