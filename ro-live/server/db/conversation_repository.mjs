@@ -1,10 +1,9 @@
 import { randomUUID } from "node:crypto";
-import { withUserTransaction } from "./client.mjs";
+import { withIdentityTransaction } from "./client.mjs";
 import { hasCurrentConsent } from "./consent_repository.mjs";
 import { encryptSensitiveText, decryptSensitiveText } from "../../../db/crypto.mjs";
 
 const CHANNELS = new Set(["web","app","telegram","voice","api"]);
-const ROLES = new Set(["user","assistant","system","professional"]);
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 function requiredText(value, code, max = 4000) {
@@ -17,28 +16,23 @@ function decodeRows(rows) {
   const memories = [];
   for (const row of rows) {
     const content = decryptSensitiveText(row.payload_ciphertext, row.encryption_key_version);
-    if (row.row_kind === "message") {
-      history.push({ role: row.role, content, createdAt: row.created_at });
-    } else {
-      memories.push({
-        kind: row.memory_kind,
-        content,
-        confidence: row.confidence === null ? null : Number(row.confidence),
-        userConfirmed: row.user_confirmed,
-        createdAt: row.created_at
-      });
-    }
+    if (row.row_kind === "message") history.push({ role: row.role, content, createdAt: row.created_at });
+    else memories.push({
+      kind: row.memory_kind, content,
+      confidence: row.confidence === null ? null : Number(row.confidence),
+      userConfirmed: row.user_confirmed, createdAt: row.created_at
+    });
   }
   return { history, memories };
 }
 
 /**
- * One short transaction: verify consent, create/find the conversation, record the
- * inbound turn, and fetch a bounded context window in one SQL read.
- * verifiedUserId MUST originate from a trusted server-side identity verifier.
+ * Identity resolution, consent check, inbound persistence and bounded context retrieval
+ * happen in one database transaction. Identity claims must come from a verified,
+ * server-signed channel assertion; never from request JSON.
  */
 export async function prepareTurn({
-  verifiedUserId, channel, requestId, externalMessageId = null,
+  verifiedIdentity, channel, requestId, externalMessageId = null,
   conversationId = null, message, historyLimit = 16, memoryLimit = 12
 }) {
   if (!CHANNELS.has(channel)) throw new Error("invalid_channel");
@@ -51,9 +45,9 @@ export async function prepareTurn({
   const safeHistoryLimit = Math.min(20, Math.max(1, Number(historyLimit) || 16));
   const safeMemoryLimit = Math.min(20, Math.max(0, Number(memoryLimit) || 12));
 
-  return withUserTransaction(verifiedUserId, async (db) => {
+  return withIdentityTransaction(verifiedIdentity?.provider, verifiedIdentity?.subject, async (db) => {
     if (!(await hasCurrentConsent(db, "conversation_storage"))) {
-      throw new Error("conversation_storage_consent_required");
+      return { duplicate: false, persisted: false, status: "ephemeral", conversationId: null, history: [], memories: [] };
     }
 
     let activeConversationId = conversationId;
@@ -65,7 +59,7 @@ export async function prepareTurn({
       if (!owned.rowCount) throw new Error("conversation_not_found");
     } else {
       const created = await db.query(
-        "INSERT INTO ro.conversations(user_id) VALUES(ro.current_user_id()) RETURNING id",
+        "INSERT INTO ro.conversations(user_id) VALUES(ro.current_user_id()) RETURNING id"
       );
       activeConversationId = created.rows[0].id;
     }
@@ -96,7 +90,7 @@ export async function prepareTurn({
           [turn.assistant_message_id]
         );
         return {
-          duplicate: true, status: "completed", turnId: turn.id,
+          duplicate: true, persisted: true, status: "completed", turnId: turn.id,
           conversationId: turn.conversation_id,
           cachedReply: cached.rowCount
             ? decryptSensitiveText(cached.rows[0].body_ciphertext, cached.rows[0].encryption_key_version)
@@ -104,7 +98,7 @@ export async function prepareTurn({
         };
       }
       if (turn.status === "generating") {
-        return { duplicate: true, status: "generating", turnId: turn.id, conversationId: turn.conversation_id };
+        return { duplicate: true, persisted: true, status: "generating", turnId: turn.id, conversationId: turn.conversation_id };
       }
       await db.query(
         "UPDATE ro.conversation_turns SET status='generating',updated_at=now() WHERE id=$1",
@@ -130,6 +124,7 @@ export async function prepareTurn({
            FROM ro.messages
            WHERE conversation_id=$1 AND user_id=ro.current_user_id()
              AND deleted_at IS NULL AND role IN ('user','assistant')
+             AND request_id IS DISTINCT FROM $5
            ORDER BY created_at DESC LIMIT $2
          ) recent
        ),
@@ -147,24 +142,24 @@ export async function prepareTurn({
        UNION ALL
        SELECT * FROM active_memories
        ORDER BY created_at ASC`,
-      [activeConversationId, safeHistoryLimit, memoryAllowed, safeMemoryLimit]
+      [activeConversationId, safeHistoryLimit, memoryAllowed, safeMemoryLimit, safeRequestId]
     );
 
     const context = decodeRows(rows);
     await db.query("UPDATE ro.conversations SET updated_at=now() WHERE id=$1", [activeConversationId]);
     return {
-      duplicate: false, status: "generating", turnId: turn?.id || turnInsert.rows[0].id,
-      conversationId: activeConversationId, ...context
+      duplicate: false, persisted: true, status: "generating",
+      turnId: turn.id, conversationId: activeConversationId, ...context
     };
   });
 }
 
-export async function completeTurn({ verifiedUserId, turnId, channel, reply }) {
+export async function completeTurn({ verifiedIdentity, turnId, channel, reply }) {
   if (!UUID.test(turnId)) throw new Error("invalid_turn_id");
   if (!CHANNELS.has(channel)) throw new Error("invalid_channel");
   const safeReply = requiredText(reply, "assistant_reply_required", 12000);
   const encrypted = encryptSensitiveText(safeReply);
-  return withUserTransaction(verifiedUserId, async (db) => {
+  return withIdentityTransaction(verifiedIdentity?.provider, verifiedIdentity?.subject, async (db) => {
     if (!(await hasCurrentConsent(db, "conversation_storage"))) {
       await db.query(
         "UPDATE ro.conversation_turns SET status='failed',updated_at=now() WHERE id=$1 AND user_id=ro.current_user_id()",
@@ -194,9 +189,9 @@ export async function completeTurn({ verifiedUserId, turnId, channel, reply }) {
   });
 }
 
-export async function failTurn({ verifiedUserId, turnId }) {
+export async function failTurn({ verifiedIdentity, turnId }) {
   if (!UUID.test(turnId)) throw new Error("invalid_turn_id");
-  return withUserTransaction(verifiedUserId, async (db) => {
+  return withIdentityTransaction(verifiedIdentity?.provider, verifiedIdentity?.subject, async (db) => {
     await db.query(
       "UPDATE ro.conversation_turns SET status='failed',updated_at=now() WHERE id=$1 AND user_id=ro.current_user_id() AND status='generating'",
       [turnId]
