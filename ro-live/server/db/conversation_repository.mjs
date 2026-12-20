@@ -164,7 +164,6 @@ export async function completeTurn({ verifiedIdentity, turnId, channel, reply })
   if (!UUID.test(turnId)) throw new Error("invalid_turn_id");
   if (!CHANNELS.has(channel)) throw new Error("invalid_channel");
   const safeReply = requiredText(reply, "assistant_reply_required", 12000);
-  const encrypted = encryptSensitiveText(safeReply);
   return withIdentityTransaction(verifiedIdentity?.provider, verifiedIdentity?.subject, async (db) => {
     if (!(await getCurrentConsents(db, ["conversation_storage"])).conversation_storage) {
       await db.query(
