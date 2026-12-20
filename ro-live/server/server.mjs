@@ -67,16 +67,26 @@ function readJson(req) {
   return new Promise((resolve, reject) => {
     const chunks = [];
     let size = 0;
-    req.on("data", (c) => {
-      size += c.length;
-      if (size > 65536) { reject(new Error("payload_too_large")); req.destroy(); return; }
-      chunks.push(c);
+    let tooLarge = false;
+    req.on("data", (chunk) => {
+      if (tooLarge) return;
+      size += chunk.length;
+      if (size > 65536) {
+        tooLarge = true;
+        chunks.length = 0;
+        return;
+      }
+      chunks.push(chunk);
     });
     req.on("end", () => {
+      if (tooLarge) {
+        reject(Object.assign(new Error("payload_too_large"), { code: "PAYLOAD_TOO_LARGE" }));
+        return;
+      }
       try {
         resolve(JSON.parse(Buffer.concat(chunks).toString("utf8") || "{}"));
-      } catch (e) {
-        reject(e);
+      } catch (error) {
+        reject(error);
       }
     });
     req.on("error", reject);
@@ -182,6 +192,10 @@ const server = http.createServer(async (req, res) => {
   if (req.method === "POST" && req.url.startsWith("/api/chat")) {
     try {
       const payload = await readJson(req);
+      if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
+        res.writeHead(400, { "Content-Type": "application/json" });
+        return res.end(JSON.stringify({ error: "invalid_body" }));
+      }
       const ip = String(req.headers["x-forwarded-for"] || req.socket.remoteAddress || "unknown").split(",")[0].trim();
       let rate;
       try { rate = await checkChatRateLimit(ip); } catch {
@@ -253,8 +267,9 @@ const server = http.createServer(async (req, res) => {
       }
     } catch (e) {
       console.error("[ro-gateway] request failed", { name: e?.name || "Error" });
-      res.writeHead(500, { "Content-Type": "application/json" });
-      return res.end(JSON.stringify({ error: "internal_error" }));
+      const status = e?.code === "PAYLOAD_TOO_LARGE" ? 413 : e instanceof SyntaxError ? 400 : 500;
+      res.writeHead(status, { "Content-Type": "application/json" });
+      return res.end(JSON.stringify({ error: status === 413 ? "payload_too_large" : status === 400 ? "invalid_json" : "internal_error" }));
     }
   }
 
