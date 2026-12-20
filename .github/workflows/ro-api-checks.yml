@@ -20,6 +20,9 @@ jobs:
           node --check ro-live/server/domain_guard.mjs
           node --check ro-live/server/conversation_context.mjs
           node --check ro-live/server/request_guard.mjs
+          node --check ro-live/server/safety_lib.mjs
+          node --check ro-live/server/rate_limit.mjs
+          node --check ro-live/server/server.mjs
       - name: Offline regression evaluations
         run: |
           node ro-live/server/eval_full.mjs
