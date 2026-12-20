@@ -10,10 +10,10 @@ import { retrieve, formatContext, ragStats } from "./rag/retrieve.mjs";
 import { classifyProductScope, outOfScopeReply } from "./domain_guard.mjs";
 import { assessSafety, crisisReply, postFilter, boundaryReply } from "./safety_lib.mjs";
 import { logSafetyEvent, safetyLogStats } from "./safety_log.mjs";
-import { emptyFormulation, updateFormulation, buildHandoff } from "./handoff.mjs";
-import { matchTherapists, listTherapists } from "./matching.mjs";
+import { emptyFormulation, updateFormulation } from "./handoff.mjs";
+import { listTherapists } from "./matching.mjs";
 import { emptyPersonModel, updatePersonModel, formatPersonContext } from "./person_model.mjs";
-import { isOriginAllowed } from "./request_guard.mjs";
+import { isOriginAllowed, cleanHistory, cleanMessage, serverOutputTokens } from "./request_guard.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.join(__dirname, "..");
@@ -127,13 +127,14 @@ async function callLLM(messages) {
     },
     body: JSON.stringify({
       model: MODEL,
-      temperature: 0.7,
-      max_tokens: Number(process.env.RO_MAX_TOKENS || 2000),
+      temperature: 0.65,
+      max_tokens: serverOutputTokens(process.env.RO_MAX_TOKENS),
       messages: [{ role: "system", content: SYSTEM }, ...messages],
     }),
+    signal: AbortSignal.timeout(45000),
   });
   const data = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(data.error?.message || r.statusText);
+  if (!r.ok) throw new Error("MODEL_UPSTREAM_ERROR");
   return data.choices?.[0]?.message?.content?.trim() || "…";
 }
 
@@ -164,13 +165,6 @@ const server = http.createServer(async (req, res) => {
     return res.end(JSON.stringify({ error: "authenticated_identity_required" }));
   }
 
-  if (req.method === "GET" && req.url.startsWith("/api/person-legacy-disabled")) {
-    const u = new URL(req.url, "http://x");
-    const sessionId = u.searchParams.get("session_id") || "default";
-    res.writeHead(200, { "Content-Type": "application/json; charset=utf-8" });
-    return res.end(JSON.stringify({ session_id: sessionId, person: getPerson(sessionId), form: getForm(sessionId) }));
-  }
-
   if (req.method === "GET" && req.url.startsWith("/api/therapists")) {
     res.writeHead(200, { "Content-Type": "application/json; charset=utf-8" });
     return res.end(JSON.stringify({ therapists: listTherapists() }));
@@ -181,40 +175,9 @@ const server = http.createServer(async (req, res) => {
     return res.end(JSON.stringify({ error: "authenticated_identity_required" }));
   }
 
-  if (req.method === "POST" && req.url.startsWith("/api/match-legacy-disabled")) {
-    try {
-      const payload = await readJson(req);
-      const form = getForm(payload.session_id || "default");
-      const out = matchTherapists(payload.prefs || {}, { ...form, risk_level: payload.risk_level || 0 });
-      res.writeHead(200, { "Content-Type": "application/json; charset=utf-8" });
-      return res.end(JSON.stringify(out));
-    } catch (e) {
-      res.writeHead(500, { "Content-Type": "application/json" });
-      return res.end(JSON.stringify({ error: String(e.message || e) }));
-    }
-  }
-
   if (req.method === "POST" && req.url.startsWith("/api/handoff")) {
     res.writeHead(503, { "Content-Type": "application/json" });
     return res.end(JSON.stringify({ error: "authenticated_identity_required" }));
-  }
-
-  if (req.method === "POST" && req.url.startsWith("/api/handoff-legacy-disabled")) {
-    try {
-      const payload = await readJson(req);
-      const sessionId = String(payload.session_id || "default");
-      const doc = buildHandoff({
-        form: getForm(sessionId),
-        riskLevel: Number(payload.risk_level || 0),
-        consent: Boolean(payload.consent),
-        sessionId,
-      });
-      res.writeHead(200, { "Content-Type": "application/json; charset=utf-8" });
-      return res.end(JSON.stringify(doc));
-    } catch (e) {
-      res.writeHead(500, { "Content-Type": "application/json" });
-      return res.end(JSON.stringify({ error: String(e.message || e) }));
-    }
   }
 
   if (req.method === "POST" && req.url.startsWith("/api/memory/consent")) {
@@ -222,35 +185,9 @@ const server = http.createServer(async (req, res) => {
     return res.end(JSON.stringify({ error: "authenticated_identity_and_postgres_required" }));
   }
 
-  if (req.method === "POST" && req.url.startsWith("/api/memory/consent-legacy-disabled")) {
-    try {
-      const payload = await readJson(req);
-      const memory = setConsent(payload.user_id || "default", Boolean(payload.consent));
-      res.writeHead(200, { "Content-Type": "application/json" });
-      return res.end(JSON.stringify({ ok: true, memory }));
-    } catch (e) {
-      res.writeHead(500, { "Content-Type": "application/json" });
-      return res.end(JSON.stringify({ error: String(e.message || e) }));
-    }
-  }
-
   if (req.method === "POST" && req.url.startsWith("/api/session/reset")) {
     res.writeHead(503, { "Content-Type": "application/json" });
     return res.end(JSON.stringify({ error: "authenticated_identity_required" }));
-  }
-
-  if (req.method === "POST" && req.url.startsWith("/api/session/reset-legacy-disabled")) {
-    try {
-      const payload = await readJson(req);
-      const sessionId = String(payload.session_id || "default");
-      sessions.set(sessionId, emptyFormulation());
-      personSessions.set(sessionId, emptyPersonModel());
-      res.writeHead(200, { "Content-Type": "application/json" });
-      return res.end(JSON.stringify({ ok: true }));
-    } catch (e) {
-      res.writeHead(500, { "Content-Type": "application/json" });
-      return res.end(JSON.stringify({ error: String(e.message || e) }));
-    }
   }
 
   if (req.method === "POST" && req.url.startsWith("/api/chat")) {
@@ -261,8 +198,13 @@ const server = http.createServer(async (req, res) => {
         res.writeHead(429, { "Content-Type": "application/json" });
         return res.end(JSON.stringify({ error: "rate_limited" }));
       }
-      const userText = String(payload.message || "").trim();
-      const history = Array.isArray(payload.history) ? payload.history : [];
+      const rawText = payload.message;
+      if (typeof rawText !== "string" || rawText.length > 4000) {
+        res.writeHead(rawText?.length > 4000 ? 413 : 400, { "Content-Type": "application/json" });
+        return res.end(JSON.stringify({ error: "invalid_message" }));
+      }
+      const userText = cleanMessage(rawText);
+      const history = cleanHistory(payload.history);
       const sessionId = String(payload.session_id || payload.sessionId || "default");
 
       if (!userText) {
@@ -309,12 +251,14 @@ const server = http.createServer(async (req, res) => {
           res.writeHead(200, { "Content-Type": "application/json" });
           return res.end(JSON.stringify({ reply: null, fallback: true, error: "NO_API_KEY", rag: ragIds }));
         }
-        res.writeHead(502, { "Content-Type": "application/json" });
-        return res.end(JSON.stringify({ error: String(e.message || e) }));
+        const timeout = e?.name === "TimeoutError" || e?.name === "AbortError";
+        res.writeHead(timeout ? 504 : 502, { "Content-Type": "application/json" });
+        return res.end(JSON.stringify({ error: timeout ? "model_timeout" : "model_upstream_error" }));
       }
     } catch (e) {
+      console.error("[ro-gateway] request failed", { name: e?.name || "Error" });
       res.writeHead(500, { "Content-Type": "application/json" });
-      return res.end(JSON.stringify({ error: String(e.message || e) }));
+      return res.end(JSON.stringify({ error: "internal_error" }));
     }
   }
 
