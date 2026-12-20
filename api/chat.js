@@ -110,6 +110,7 @@ export default async function handler(req, res) {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
     let upstream;
+    let data;
     try {
       upstream = await fetch(`${BASE_URL}/chat/completions`, {
         method: "POST",
@@ -117,14 +118,13 @@ export default async function handler(req, res) {
         body: JSON.stringify({ model: MODEL, temperature: 0.65, max_tokens: maxTokens, messages: buildMessages(userText, history, ragContext) }),
         signal: controller.signal
       });
+      if (!upstream.ok) {
+        // Do not expose provider response bodies, headers, URLs or credentials.
+        return jsonError(res, 502, "model_upstream_error", "ارتباط با مدل موقتاً دچار اختلال شده؛ دوباره تلاش کن.");
+      }
+      try { data = await upstream.json(); }
+      catch { return jsonError(res, 502, "invalid_model_response", "پاسخ مدل قابل خواندن نبود؛ دوباره تلاش کن."); }
     } finally { clearTimeout(timer); }
-    if (!upstream.ok) {
-      // Do not expose provider response bodies, headers, URLs or credentials.
-      return jsonError(res, 502, "model_upstream_error", "ارتباط با مدل موقتاً دچار اختلال شده؛ دوباره تلاش کن.");
-    }
-    let data;
-    try { data = await upstream.json(); }
-    catch { return jsonError(res, 502, "invalid_model_response", "پاسخ مدل قابل خواندن نبود؛ دوباره تلاش کن."); }
     let reply = data.choices?.[0]?.message?.content || data.choices?.[0]?.text || "";
     if (typeof reply !== "string" || !reply.trim()) return jsonError(res, 502, "empty_model_response", "پاسخ مدل خالی بود؛ دوباره تلاش کن.");
     reply = postFilter(reply.trim()).slice(0, 12000);
