@@ -11,6 +11,7 @@ import {
 import { retrieve, formatContext, ragStats } from "../ro-live/server/rag/retrieve.mjs";
 import { cleanMessage, cleanHistory, serverOutputTokens, isOriginAllowed } from "../ro-live/server/request_guard.mjs";
 import { buildConversationContext } from "../ro-live/server/conversation_context.mjs";
+import { classifyProductScope, outOfScopeReply } from "../ro-live/server/domain_guard.mjs";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const SYSTEM = (() => {
