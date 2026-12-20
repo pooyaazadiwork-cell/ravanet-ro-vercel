@@ -11,6 +11,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - run: npm install
       - run: npm test
       - name: Syntax checks
         run: |
@@ -23,6 +24,12 @@ jobs:
           node --check ro-live/server/safety_lib.mjs
           node --check ro-live/server/rate_limit.mjs
           node --check ro-live/server/server.mjs
+          node --check ro-live/server/db/client.mjs
+          node --check ro-live/server/db/consent_repository.mjs
+          node --check db/repository.mjs
+          node --check db/crypto.mjs
+          node --check scripts/db-migrate.mjs
+          node --check db/tests/rls_smoke.mjs
       - name: Offline regression evaluations
         run: |
           node ro-live/server/eval_full.mjs
