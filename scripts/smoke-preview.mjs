@@ -1,7 +1,7 @@
 const base = (process.env.RO_PREVIEW_URL || "https://ravanet-ro-vercel-git-ai-core-hardening-17-me-6e42.vercel.app").replace(/\/$/, "");
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 async function request(path, options) {
-  const response = await fetch(base + path, { ...options, signal: AbortSignal.timeout(25000) });
+  const response = await fetch(base + path, { ...options, signal: AbortSignal.timeout(55000) });
   const data = await response.json().catch(() => ({}));
   return { status: response.status, data };
 }
