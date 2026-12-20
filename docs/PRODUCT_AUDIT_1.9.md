@@ -84,11 +84,26 @@ This repository is the Ro API/demo integration surface, not the complete Ravanet
 
 ## Quality and deployment status
 
+The release scorecard and evidence requirements are maintained in docs/QUALITY_SCORECARD_2.0.md. No 100/100 score is claimed until every category is proven on the same immutable candidate.
+
 - New deterministic tests are included in the repository test suite.
 - GitHub Actions run was queued at the time of this report; no passing result is claimed until it completes.
 - Vercel Preview was generated for the feature branch; generation is not proof of live model correctness.
 - No production deploy, main-branch change, database migration or PR merge was performed.
 - Current provider/model environment values must be preserved exactly; this iteration does not choose or replace the LLM.
+
+## Additional fixes after the first audit
+
+- Added a post-generation domain validator to stop clearly generated code or worked math from reaching the user; tests preserve valid coping exercises such as 4-7-8 breathing.
+- Split minor-age context from abuse-risk blocking so a teenager asking for ordinary emotional support is not automatically refused; abuse indicators still route to protective guidance.
+- Corrected evaluation configuration so live eval can only use the exact RO_LLM_API_KEY / RO_LLM_BASE_URL / RO_LLM_MODEL; no fallback model is silently substituted.
+- Hardened client IP extraction for rate limiting by preferring x-real-ip and otherwise using the rightmost proxy-appended forwarded address.
+
+## Additional repository discovery
+
+- The public research mirror pooyaazadiwork-cell/ravanet-ro exists and contains older product/memory documentation; its source-of-truth file explicitly says ravanet-ro-vercel is the Vercel deployment source.
+- That research mirror references a separate ravanet-web application as the production website/authentication/DB surface. ravanet-web is not accessible in the currently connected GitHub installation, so its auth, PostgreSQL integration and complete UI cannot yet be safely audited or implemented.
+- The Vercel repository README and source-of-truth documentation are inconsistent about whether this repository is the whole product. The code tree itself contains the static Ro demo, not the full five-area Ravanet web application.
 
 ## Next implementation sequence
 
