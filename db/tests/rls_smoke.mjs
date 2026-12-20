@@ -23,6 +23,33 @@ try {
   const { rows: b } = await client.query("SELECT ro.resolve_user_id('ci','bob-subject') AS id");
   await client.query("SELECT set_config('ro.user_id',$1,true)", [a[0].id]);
   await client.query("INSERT INTO ro.user_profiles(user_id,display_name) VALUES($1,'CI Alice')", [a[0].id]);
+  const tokenHash = Buffer.alloc(32, 9);
+  await client.query(
+    "INSERT INTO ro.identity_link_tokens(user_id,token_hash,expires_at) VALUES($1,$2,now()+interval '5 minutes')",
+    [a[0].id, tokenHash]
+  );
+  const linked = await client.query(
+    "SELECT ro.consume_identity_link_token($1,'telegram','ci-telegram-alice') AS user_id",
+    [tokenHash]
+  );
+  if (linked.rows[0].user_id !== a[0].id) throw new Error("account linking did not preserve canonical user id");
+  const resolved = await client.query(
+    "SELECT ro.resolve_user_id('telegram','ci-telegram-alice') AS user_id"
+  );
+  if (resolved.rows[0].user_id !== a[0].id) throw new Error("Telegram identity did not resolve to the linked account");
+  await client.query("SAVEPOINT link_token_replay");
+  let replayRejected = false;
+  try {
+    await client.query(
+      "SELECT ro.consume_identity_link_token($1,'telegram','ci-telegram-alice')",
+      [tokenHash]
+    );
+  } catch (error) {
+    replayRejected = error.message.includes("identity_link_token_invalid_or_expired");
+    await client.query("ROLLBACK TO SAVEPOINT link_token_replay");
+  }
+  if (!replayRejected) throw new Error("single-use account link token accepted a replay");
+
   const visible = await client.query("SELECT count(*)::int AS count FROM ro.user_profiles WHERE user_id=$1", [b[0].id]);
   if (visible.rows[0].count !== 0) throw new Error("RLS leaked another user's profile");
 
@@ -36,7 +63,7 @@ try {
   if (!denied) throw new Error("RLS did not reject a cross-user insert");
 
   await client.query("ROLLBACK");
-  console.log("PostgreSQL RLS smoke test passed: cross-user read hidden and write denied.");
+  console.log("PostgreSQL smoke test passed: RLS isolation, canonical Telegram identity linking and one-time token replay protection.");
 } catch (error) {
   await client.query("ROLLBACK").catch(() => {});
   throw error;
