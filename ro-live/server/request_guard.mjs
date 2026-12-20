@@ -51,3 +51,14 @@ export function isOriginAllowed(origin, host, configured = "") {
   if (host && parsed.host.toLowerCase() === String(host).toLowerCase()) return true;
   return false;
 }
+
+export function getClientIp(req) {
+  const real = req?.headers?.["x-real-ip"];
+  if (typeof real === "string" && real.trim()) return real.split(",")[0].trim().slice(0, 120);
+  const forwarded = req?.headers?.["x-forwarded-for"];
+  if (typeof forwarded === "string" && forwarded.trim()) {
+    // Proxies append the observed client address; do not trust a caller-supplied leftmost value.
+    return forwarded.split(",").map(x => x.trim()).filter(Boolean).at(-1)?.slice(0, 120) || "unknown";
+  }
+  return String(req?.socket?.remoteAddress || "unknown").slice(0, 120);
+}
