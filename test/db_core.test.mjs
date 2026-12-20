@@ -48,19 +48,18 @@ test("AES-256-GCM encryption round-trips and rejects tampering", () => {
 });
 
 test("cross-channel identity mapping and turn idempotency are part of v2 schema", () => {
-  assert.match(migration2, /CREATE TABLE ro\\.user_identities/);
-  assert.match(migration2, /UNIQUE\\(provider, subject\\)/);
-  assert.match(migration2, /CREATE TABLE ro\\.conversation_turns/);
-  assert.match(migration2, /UNIQUE\\(user_id, request_id\\)/);
-  assert.match(migration2, /link_verified_identity/);
-  assert.match(migration2, /ON CONFLICT DO NOTHING/);
+  assert.ok(migration2.includes("CREATE TABLE ro.user_identities"));
+  assert.ok(migration2.includes("UNIQUE(provider, subject)"));
+  assert.ok(migration2.includes("CREATE TABLE ro.conversation_turns"));
+  assert.ok(migration2.includes("UNIQUE(user_id, request_id)"));
+  assert.ok(migration2.includes("link_verified_identity"));
+  assert.ok(migration2.includes("ON CONFLICT DO NOTHING"));
 });
 
 test("conversation context query is bounded and memory consent gated", async () => {
-  const { readFile } = await import("node:fs/promises");
   const repository = await readFile(new URL("../ro-live/server/db/conversation_repository.mjs", import.meta.url), "utf8");
-  assert.match(repository, /hasCurrentConsent\\(db, "memory_storage"\\)/);
-  assert.match(repository, /ORDER BY created_at DESC LIMIT \\$2/);
-  assert.match(repository, /ORDER BY user_confirmed DESC, updated_at DESC LIMIT \\$4/);
-  assert.match(repository, /withIdentityTransaction/);
+  assert.ok(repository.includes('hasCurrentConsent(db, "memory_storage")'));
+  assert.ok(repository.includes("ORDER BY created_at DESC LIMIT $2"));
+  assert.ok(repository.includes("ORDER BY user_confirmed DESC, updated_at DESC LIMIT $4"));
+  assert.ok(repository.includes("withIdentityTransaction"));
 });
