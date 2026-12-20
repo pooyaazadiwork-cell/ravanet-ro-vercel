@@ -17,7 +17,7 @@ The canonical internal key is `ro.users.id`. Each external login/channel identit
 - Telegram identity: provider `telegram`, verified Telegram user ID.
 - Voice identity: the account identity established by its authenticated gateway.
 
-A user who starts in Telegram and later uses the web is **not automatically the same person** merely because names, phone numbers or email strings match. Link identities only after proving control of both accounts through an explicit account-link flow. The server-side helper is `linkVerifiedIdentity`; never expose it to a client.
+A user who starts in Telegram and later uses the web is **not automatically the same person** merely because names, phone numbers or email strings match. The supported linking flow is: (1) while logged in to web/app, its trusted backend calls `POST /api/identity/link-token`; (2) the user receives a random one-time code valid for 10 minutes; (3) the user sends `/link CODE` to the Telegram bot; (4) Telegram's verified webhook consumes the hashed token and attaches the Telegram identity to the existing canonical account. The raw token is never stored. Never merge accounts by matching names, phone numbers or email strings.
 
 Migration `0002_shared_identity_and_turns.sql` backfills the original provider/subject pairs into the shared identity map.
 
@@ -103,3 +103,10 @@ Generate a new internal secret with `openssl rand -hex 32`. Store it in Vercel s
 ## Current integration boundary
 
 The shared endpoint and database repository are implemented in this repository. A real web/app authentication adapter and a Telegram webhook adapter still need to verify their own upstream identities and sign assertions. Until those adapters are connected and tested, do not point production clients at `/api/chat-v2`. The old endpoint remains available for the current stateless deployment during migration.
+
+
+## Account linking
+
+The web/app adapter must verify the user's authenticated session and sign a short-lived assertion with channel `web` or `app`. It then calls `POST /api/identity/link-token` server-to-server. The endpoint returns a 32-byte random token, shown once to the user. In Telegram private chat, the user sends `/link TOKEN`. The webhook verifies Telegram's secret token and consumes the token through the database's SECURITY DEFINER function. The database stores only the SHA-256 digest, expires the token after 10 minutes and allows one successful use.
+
+Do not attempt automatic merges. If a Telegram identity has already been used to create a separate account before linking, the link operation rejects the conflict rather than silently merging private histories; that case needs a deliberate account-recovery/merge workflow.
