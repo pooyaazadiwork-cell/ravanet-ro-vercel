@@ -13,7 +13,7 @@ import { logSafetyEvent, safetyLogStats } from "./safety_log.mjs";
 import { emptyFormulation, updateFormulation } from "./handoff.mjs";
 import { listTherapists } from "./matching.mjs";
 import { emptyPersonModel, updatePersonModel, formatPersonContext } from "./person_model.mjs";
-import { isOriginAllowed, cleanHistory, cleanMessage, serverOutputTokens } from "./request_guard.mjs";
+import { isOriginAllowed, cleanHistory, cleanMessage, serverOutputTokens, getClientIp } from "./request_guard.mjs";
 import { checkChatRateLimit } from "./rate_limit.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -196,7 +196,7 @@ const server = http.createServer(async (req, res) => {
         res.writeHead(400, { "Content-Type": "application/json" });
         return res.end(JSON.stringify({ error: "invalid_body" }));
       }
-      const ip = String(req.headers["x-forwarded-for"] || req.socket.remoteAddress || "unknown").split(",")[0].trim();
+      const ip = getClientIp(req);
       let rate;
       try { rate = await checkChatRateLimit(ip); } catch {
         res.writeHead(503, { "Content-Type": "application/json" });
