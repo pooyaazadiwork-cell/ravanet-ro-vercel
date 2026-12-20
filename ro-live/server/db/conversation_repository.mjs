@@ -58,10 +58,16 @@ export async function prepareTurn({
       );
       if (!owned.rowCount) throw new Error("conversation_not_found");
     } else {
-      const created = await db.query(
-        "INSERT INTO ro.conversations(user_id) VALUES(ro.current_user_id()) RETURNING id"
+      const latest = await db.query(
+        "SELECT id FROM ro.conversations WHERE user_id=ro.current_user_id() AND status='active' AND deleted_at IS NULL ORDER BY updated_at DESC LIMIT 1"
       );
-      activeConversationId = created.rows[0].id;
+      if (latest.rowCount) activeConversationId = latest.rows[0].id;
+      else {
+        const created = await db.query(
+          "INSERT INTO ro.conversations(user_id) VALUES(ro.current_user_id()) RETURNING id"
+        );
+        activeConversationId = created.rows[0].id;
+      }
     }
 
     const turnInsert = await db.query(
