@@ -43,7 +43,7 @@ openssl rand -base64 32
 
 کلید را در فایل، GitHub، چت یا دیتابیس ذخیره نکنید. نسخه‌های قبلی کلید را تا پایان مهاجرت داده‌ها نگه دارید.
 
-## 5) متغیرهای اتصال
+## 5) هویت مشترک کانال‌ها و کلید داخلی\n\nبرای اتصال امن وب، اپ و تلگرام به یک حساب مشترک، راهنمای `docs/CHAT_PIPELINE.md` را اجرا کنید. هر Adapter باید هویت را خودش اعتبارسنجی کند و فقط از سمت سرور یک assertion امضاشده بسازد؛ مرورگر نباید کلید امضا را داشته باشد.\n\nیک secret مستقل بسازید:\n\n```bash\nopenssl rand -hex 32\n```\n\nآن را فقط در Environment Variables سمت سرور Vercel و Secret Manager سرویس‌های واسط قرار دهید: `RO_INTERNAL_AUTH_SECRET`. مقدار آن نباید در GitHub، کد فرانت‌اند یا چت قرار بگیرد.\n\n## 6) متغیرهای اتصال
 - `DATABASE_URL`: فقط برای Migration؛ هرگز در فرانت‌اند یا محیط عمومی قرار نگیرد.
 - `DATABASE_RUNTIME_URL`: اتصال محدود `ro_runtime`؛ فقط در محیط سرور.
 - `RO_DATA_ENCRYPTION_KEYS` و `RO_DATA_ENCRYPTION_ACTIVE_VERSION`: فقط در محیط سرور.
