@@ -157,7 +157,8 @@ export default async function handler(req, res) {
         signal: controller.signal
       });
       if (!upstream.ok) throw new Error("model_upstream_error");
-      data = await upstream.json();
+      try { data = await upstream.json(); }
+      catch { throw new Error("invalid_model_response"); }
     } finally { clearTimeout(timer); }
 
     let reply = data.choices?.[0]?.message?.content || data.choices?.[0]?.text || "";
