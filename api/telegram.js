@@ -83,7 +83,7 @@ export default async function handler(req, res) {
       return send(res, 200, { ok: true });
     }
 
-    const linkCommand = userText.match(/^\\/link(?:@\\w+)?\\s+([A-Za-z0-9_-]{43})$/);
+    const linkCommand = userText.match(/^\/link(?:@\w+)?\s+([A-Za-z0-9_-]{43})$/);
     if (linkCommand) {
       try {
         await consumeIdentityLinkToken({
