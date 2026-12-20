@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { withIdentityTransaction } from "./client.mjs";
-import { hasCurrentConsent } from "./consent_repository.mjs";
+import { getCurrentConsents } from "./consent_repository.mjs";
 import { encryptSensitiveText, decryptSensitiveText } from "../../../db/crypto.mjs";
 
 const CHANNELS = new Set(["web","app","telegram","voice","api"]);
@@ -45,7 +45,8 @@ export async function prepareTurn({
   const safeMemoryLimit = Math.min(20, Math.max(0, Number(memoryLimit) || 12));
 
   return withIdentityTransaction(verifiedIdentity?.provider, verifiedIdentity?.subject, async (db) => {
-    if (!(await hasCurrentConsent(db, "conversation_storage"))) {
+    const consents = await getCurrentConsents(db);
+    if (!consents.conversation_storage) {
       return { duplicate: false, persisted: false, status: "ephemeral", conversationId: null, history: [], memories: [] };
     }
 
@@ -112,7 +113,7 @@ export async function prepareTurn({
       );
     }
 
-    const memoryAllowed = safeMemoryLimit > 0 && await hasCurrentConsent(db, "memory_storage");
+    const memoryAllowed = safeMemoryLimit > 0 && consents.memory_storage === true;
     const { rows } = await db.query(
       `WITH recent_messages AS (
          SELECT 'message'::text AS row_kind, role, body_ciphertext AS payload_ciphertext,
@@ -159,7 +160,7 @@ export async function completeTurn({ verifiedIdentity, turnId, channel, reply })
   const safeReply = requiredText(reply, "assistant_reply_required", 12000);
   const encrypted = encryptSensitiveText(safeReply);
   return withIdentityTransaction(verifiedIdentity?.provider, verifiedIdentity?.subject, async (db) => {
-    if (!(await hasCurrentConsent(db, "conversation_storage"))) {
+    if (!(await getCurrentConsents(db, ["conversation_storage"])).conversation_storage) {
       await db.query(
         "UPDATE ro.conversation_turns SET status='failed',updated_at=now() WHERE id=$1 AND user_id=ro.current_user_id()",
         [turnId]
