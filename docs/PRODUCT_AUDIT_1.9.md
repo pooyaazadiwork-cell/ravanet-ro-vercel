@@ -34,6 +34,7 @@ This repository is the Ro API/demo integration surface, not the complete Ravanet
 - Removed automatic raw-message persistence from the legacy gateway.
 - Legacy gateway requires explicitly configured existing LLM provider/model; no silent model fallback.
 - Bounded request history, output token policy and upstream timeout retained.
+- Optional Upstash Redis distributed rate limiting added; without its URL/token, only best-effort per-instance limiting is active.
 - CI trigger coverage expanded.
 - Safety regression tests added for self-harm, imminent intent, negation and assistant-history false positives.
 
@@ -72,7 +73,7 @@ This repository is the Ro API/demo integration surface, not the complete Ravanet
 ## Remaining release blockers
 
 - Authenticated identity integration with the real web backend.
-- Shared distributed rate limiting and abuse/cost controls for public chat.
+- Configure Upstash Redis credentials to activate shared distributed rate limiting; until then only best-effort per-instance limits apply. Additional abuse/cost controls remain a release blocker.
 - Actual PostgreSQL integration and verified migration plan.
 - Full web application repository audit and implementation of the five product areas.
 - Live-model domain, safety, conversation-quality and refusal regression suite.
