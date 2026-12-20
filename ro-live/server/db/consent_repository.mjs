@@ -1,0 +1,31 @@
+import { withUserTransaction } from "./client.mjs";
+
+const PURPOSES = new Set(["conversation_storage","memory_storage","personalization","therapist_handoff","research_analytics"]);
+
+export async function recordConsent({ verifiedUserId, purpose, policyVersion, granted }) {
+  if (!PURPOSES.has(purpose)) throw new Error("invalid_consent_purpose");
+  if (typeof policyVersion !== "string" || !policyVersion.trim() || policyVersion.length > 64) throw new Error("policy_version_required");
+  if (typeof granted !== "boolean") throw new Error("consent_decision_required");
+  return withUserTransaction(verifiedUserId, async (db) => {
+    if (!granted) {
+      await db.query(
+        "UPDATE ro.consent_records SET revoked_at = COALESCE(revoked_at, now()) WHERE user_id = ro.current_user_id() AND purpose = $1 AND granted = TRUE AND revoked_at IS NULL",
+        [purpose]
+      );
+    }
+    const { rows } = await db.query(
+      "INSERT INTO ro.consent_records(user_id,purpose,policy_version,granted,revoked_at) VALUES(ro.current_user_id(),$1,$2,$3,CASE WHEN $3 THEN NULL ELSE now() END) RETURNING id,purpose,granted,captured_at,revoked_at",
+      [purpose, policyVersion.trim(), granted]
+    );
+    return rows[0];
+  });
+}
+
+export async function hasCurrentConsent(db, purpose) {
+  if (!PURPOSES.has(purpose)) throw new Error("invalid_consent_purpose");
+  const { rows } = await db.query(
+    "SELECT granted FROM ro.consent_records WHERE user_id = ro.current_user_id() AND purpose = $1 ORDER BY captured_at DESC LIMIT 1",
+    [purpose]
+  );
+  return rows[0]?.granted === true;
+}
