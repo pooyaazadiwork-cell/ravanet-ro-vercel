@@ -30,6 +30,14 @@ jobs:
           node-version: 20
       - run: npm install
       - run: npm test
+      - name: Check database module syntax
+        run: |
+          node --check ro-live/server/db/client.mjs
+          node --check ro-live/server/db/consent_repository.mjs
+          node --check db/repository.mjs
+          node --check db/crypto.mjs
+          node --check scripts/db-migrate.mjs
+          node --check db/tests/rls_smoke.mjs
       - name: Apply PostgreSQL migrations
         env:
           DATABASE_URL: postgresql://postgres:postgres@localhost:5432/ravanet
