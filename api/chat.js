@@ -16,7 +16,7 @@ const SYSTEM = (() => {
   try { return readFileSync(join(__dirname, "../ro-live/server/system_prompt_v5.txt"), "utf8").trim(); }
   catch { return "تو رو هستی؛ همراه هوشمند روانت، نه درمانگر. فارسی طبیعی، همدل و کوتاه. تشخیص و دارو نده. در بحران کمک انسانی فوری را مقدم بدان."; }
 })();
-const TIMEOUT_MS = 18000;
+const TIMEOUT_MS = 45000;
 
 function setCors(req, res) {
   const origin = req.headers?.origin;
