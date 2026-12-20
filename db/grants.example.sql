@@ -12,8 +12,9 @@ REVOKE ALL ON ro.users FROM ro_runtime;
 -- User-scoped application tables: RLS remains enabled and forced.
 GRANT SELECT, INSERT, UPDATE, DELETE ON
   ro.user_profiles, ro.consent_records, ro.conversations, ro.messages,
-  ro.memory_items, ro.growth_entries, ro.safety_events, ro.handoff_requests
+  ro.memory_items, ro.growth_entries, ro.handoff_requests
 TO ro_runtime;
+GRANT INSERT ON ro.safety_events TO ro_runtime;
 
 -- Public directory is read-only to the runtime application role.
 GRANT SELECT ON ro.therapist_profiles TO ro_runtime;
