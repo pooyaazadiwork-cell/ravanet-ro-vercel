@@ -177,7 +177,7 @@ RETURNS UUID
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = pg_catalog, ro
-AS $
+AS $ro_fn$
 DECLARE resolved_id UUID;
 BEGIN
   IF p_provider IS NULL OR length(trim(p_provider)) NOT BETWEEN 1 AND 64
@@ -191,7 +191,7 @@ BEGIN
   RETURNING id INTO resolved_id;
   RETURN resolved_id;
 END;
-$;
+$ro_fn$;
 REVOKE ALL ON FUNCTION ro.resolve_user_id(TEXT,TEXT) FROM PUBLIC;
 
 ALTER TABLE ro.therapist_profiles ENABLE ROW LEVEL SECURITY;
