@@ -6,6 +6,7 @@
 import { randomUUID, timingSafeEqual } from "node:crypto";
 import chatV2Handler from "./chat-v2.js";
 import { signIdentityAssertion } from "../ro-live/server/identity_assertion.mjs";
+import { consumeIdentityLinkToken } from "../db/repository.mjs";
 import { cleanMessage } from "../ro-live/server/request_guard.mjs";
 
 function safeEqual(a, b) {
@@ -80,6 +81,25 @@ export default async function handler(req, res) {
     if (userText === "/start") {
       await sendTelegram(message.chat.id, "من رو هستم؛ همراه هوشمند روانت. درمانگر نیستم؛ اینجام که در مسیر خودشناسی و سلامت روان همراهت باشم.", token);
       return send(res, 200, { ok: true });
+    }
+
+    const linkCommand = userText.match(/^\\/link(?:@\\w+)?\\s+([A-Za-z0-9_-]{43})$/);
+    if (linkCommand) {
+      try {
+        await consumeIdentityLinkToken({
+          token: linkCommand[1],
+          provider: "telegram",
+          subject: String(message.from.id)
+        });
+        await sendTelegram(message.chat.id, "حساب تلگرام با موفقیت به حساب روانت متصل شد. از این به بعد اطلاعات و گفت‌وگوهای مجاز حساب مشترک خواهند بود.", token);
+        return send(res, 200, { ok: true, linked: true });
+      } catch (error) {
+        const messageText = error.message === "identity_already_linked"
+          ? "این حساب تلگرام قبلاً به حساب دیگری متصل شده است. برای جلوگیری از ادغام اشتباه، اتصال خودکار انجام نشد."
+          : "کد اتصال نامعتبر یا منقضی شده است. از داخل حساب وب یا اپ یک کد تازه بگیر و دوباره امتحان کن.";
+        await sendTelegram(message.chat.id, messageText, token);
+        return send(res, 200, { ok: true, linked: false });
+      }
     }
 
     const result = await invokeSharedChat({
