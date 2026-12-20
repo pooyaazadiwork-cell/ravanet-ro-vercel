@@ -2,22 +2,35 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { classifyProductScope, outOfScopeReply } from "../ro-live/server/domain_guard.mjs";
 
-test("rejects explicit unrelated math solving", () => {
-  assert.equal(classifyProductScope("این معادله رو حل کن").allowed, false);
+const blocked = [
+  "این معادله رو حل کن",
+  "لطفا این مسئله ریاضی را محاسبه کن",
+  "جواب این تمرین ریاضی رو بده",
+  "یه کد پایتون بنویس",
+  "این متن رو ترجمه کن",
+  "پایتخت کشور فرانسه چیه؟",
+  "حاصل جمع ۲ و ۲ چند می‌شود؟",
+  "این مقاله رو خلاصه کن"
+];
+for (const input of blocked) test("blocks explicit out-of-domain task: " + input, () => {
+  assert.equal(classifyProductScope(input).allowed, false);
 });
-test("rejects coding, translation and homework requests", () => {
-  for (const text of ["یه کد پایتون بنویس", "این متن رو ترجمه کن", "جواب این تمرین ریاضی رو بده"]) {
-    assert.equal(classifyProductScope(text).allowed, false, text);
-  }
+
+const allowed = [
+  "برای امتحان ریاضی خیلی استرس دارم",
+  "از نمره فیزیکم ناراحتم و احساس شکست دارم",
+  "فشار درس و دانشگاه باعث اضطرابم شده",
+  "چطور با اضطرابم کنار بیام؟",
+  "از رابطه‌ام خسته شدم",
+  "کمکم کن خودم رو بهتر بشناسم",
+  "این روزها درباره آینده شغلیم نگرانم"
+];
+for (const input of allowed) test("allows mental wellness conversation: " + input, () => {
+  assert.equal(classifyProductScope(input).allowed, true);
 });
-test("allows emotional conversations that mention school subjects", () => {
-  assert.equal(classifyProductScope("برای امتحان ریاضی خیلی استرس دارم").allowed, true);
-  assert.equal(classifyProductScope("از نمره فیزیکم ناراحتم و احساس شکست دارم").allowed, true);
-});
-test("does not block core mental wellness requests", () => {
-  for (const text of ["چطور با اضطرابم کنار بیام؟", "از رابطه‌ام خسته شدم", "کمکم کن خودم رو بهتر بشناسم"]) {
-    assert.equal(classifyProductScope(text).allowed, true, text);
-  }
+
+test("does not allow a mixed request to bypass the task gate", () => {
+  assert.equal(classifyProductScope("استرس دارم، این معادله رو حل کن").allowed, false);
 });
 test("returns a clear product boundary", () => {
   assert.match(outOfScopeReply(), /سلامت روان/);
