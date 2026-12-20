@@ -1,3 +1,4 @@
+import { randomBytes, createHash } from "node:crypto";
 import { getPool, withUserTransaction, withIdentityTransaction } from "../ro-live/server/db/client.mjs";
 import { hasCurrentConsent } from "../ro-live/server/db/consent_repository.mjs";
 
@@ -70,4 +71,33 @@ export async function linkVerifiedIdentity({ currentIdentity, newProvider, newSu
     );
     return rows[0].user_id;
   });
+}
+
+
+/** Create a 10-minute, single-use account-link token. Store only its digest. */
+export async function createIdentityLinkToken({ verifiedIdentity }) {
+  const token = randomBytes(32).toString("base64url");
+  const digest = createHash("sha256").update(token).digest();
+  const expiresAt = new Date(Date.now() + 10 * 60 * 1000);
+  await withIdentityTransaction(verifiedIdentity?.provider, verifiedIdentity?.subject, async (db) => {
+    await db.query(
+      "INSERT INTO ro.identity_link_tokens(user_id,token_hash,expires_at) VALUES(ro.current_user_id(),$1,$2)",
+      [digest, expiresAt]
+    );
+  });
+  return { token, expiresAt: expiresAt.toISOString() };
+}
+
+/** Called only after the Telegram webhook secret has been verified. */
+export async function consumeIdentityLinkToken({ token, provider, subject }) {
+  if (typeof token !== "string" || !/^[A-Za-z0-9_-]{43}$/.test(token)) {
+    throw new Error("identity_link_token_invalid_or_expired");
+  }
+  if (typeof provider !== "string" || typeof subject !== "string") throw new Error("verified_identity_required");
+  const digest = createHash("sha256").update(token, "utf8").digest();
+  const { rows } = await getPool().query(
+    "SELECT ro.consume_identity_link_token($1,$2,$3) AS user_id",
+    [digest, provider, subject]
+  );
+  return rows[0].user_id;
 }
