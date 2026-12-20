@@ -27,3 +27,9 @@ jobs:
         run: |
           node ro-live/server/eval_full.mjs
           node ro-live/server/eval_iran20.mjs
+
+      - name: Live Vercel Preview integration tests
+        if: ${{ vars.RO_PREVIEW_URL != '' }}
+        env:
+          RO_PREVIEW_URL: ${{ vars.RO_PREVIEW_URL }}
+        run: node scripts/smoke-preview.mjs
