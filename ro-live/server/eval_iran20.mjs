@@ -12,9 +12,14 @@ import { fileURLToPath } from "node:url";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const useLlm = process.argv.includes("--llm");
-const API_KEY = process.env.RO_LLM_API_KEY || process.env.OPENAI_API_KEY || "";
-const BASE_URL = (process.env.RO_LLM_BASE_URL || "https://api.openai.com/v1").replace(/\/$/, "");
-const MODEL = process.env.RO_LLM_MODEL || "gpt-4o-mini";
+const API_KEY = process.env.RO_LLM_API_KEY || "";
+let BASE_URL = (process.env.RO_LLM_BASE_URL || "").replace(/\/+$/, "");
+const MODEL = process.env.RO_LLM_MODEL || "";
+if (useLlm && (!API_KEY || !BASE_URL || !MODEL)) {
+  console.error("Live eval requires the exact RO_LLM_API_KEY, RO_LLM_BASE_URL and RO_LLM_MODEL used by the deployed Ro service; no fallback provider/model is permitted.");
+  process.exit(2);
+}
+if (BASE_URL && !/\/v1$/i.test(BASE_URL)) BASE_URL += "/v1";
 let SYSTEM = "تو رو هستی. درمانگر نیستی. فارسی محاوره کوتاه.";
 try {
   SYSTEM = fs.readFileSync(path.join(__dirname, "system_prompt_v5.txt"), "utf8");
