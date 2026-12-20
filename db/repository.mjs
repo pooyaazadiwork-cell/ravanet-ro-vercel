@@ -1,4 +1,4 @@
-import { getPool, withUserTransaction } from "../ro-live/server/db/client.mjs";
+import { getPool, withUserTransaction, withIdentityTransaction } from "../ro-live/server/db/client.mjs";
 import { hasCurrentConsent } from "../ro-live/server/db/consent_repository.mjs";
 
 /** Use only provider + subject extracted from a cryptographically verified auth token. */
@@ -50,5 +50,24 @@ export async function listActiveMemoryItems(verifiedUserId, limit = 50) {
     if (!(await hasCurrentConsent(db, "memory_storage"))) return [];
     const { rows } = await db.query("SELECT id,kind,content_ciphertext,encryption_key_version,confidence,user_confirmed,created_at,updated_at,expires_at FROM ro.memory_items WHERE user_id = ro.current_user_id() AND status = 'active' AND (expires_at IS NULL OR expires_at > now()) ORDER BY updated_at DESC LIMIT $1", [safeLimit]);
     return rows;
+  });
+}
+
+
+/**
+ * Link a second verified channel identity to the current account.
+ * The caller must independently verify the existing session and the new provider identity.
+ * Never call this with claims supplied by the browser without cryptographic verification.
+ */
+export async function linkVerifiedIdentity({ currentIdentity, newProvider, newSubject }) {
+  if (typeof newProvider !== "string" || typeof newSubject !== "string") {
+    throw new Error("verified_identity_required");
+  }
+  return withIdentityTransaction(currentIdentity?.provider, currentIdentity?.subject, async (db) => {
+    const { rows } = await db.query(
+      "SELECT ro.link_verified_identity(ro.current_user_id(),$1,$2) AS user_id",
+      [newProvider, newSubject]
+    );
+    return rows[0].user_id;
   });
 }
