@@ -15,3 +15,5 @@ jobs:
       - run: npm test
       - run: node --check api/chat.js
       - run: node --check ro-live/server/request_guard.mjs
+      - run: node ro-live/server/eval_full.mjs
+      - run: node ro-live/server/eval_iran20.mjs
