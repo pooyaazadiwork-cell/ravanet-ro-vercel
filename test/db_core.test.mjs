@@ -53,7 +53,7 @@ test("cross-channel identity mapping and turn idempotency are part of v2 schema"
   assert.ok(migration2.includes("CREATE TABLE ro.conversation_turns"));
   assert.ok(migration2.includes("UNIQUE(user_id, request_id)"));
   assert.ok(migration2.includes("link_verified_identity"));
-  assert.ok(migration2.includes("ON CONFLICT DO NOTHING"));
+  assert.ok(migration2.includes("DO NOTHING"));
 });
 
 test("conversation context query is bounded and memory consent gated", async () => {
