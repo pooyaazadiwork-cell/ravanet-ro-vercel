@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { cleanMessage, cleanHistory, serverOutputTokens, isOriginAllowed, LIMITS } from "../ro-live/server/request_guard.mjs";
 
 test("message is trimmed, null bytes removed and capped", () => {
-  assert.equal(cleanMessage("  hi\\u0000 "), "hi");
+  assert.equal(cleanMessage("  hi" + String.fromCharCode(0) + " "), "hi");
   assert.equal(cleanMessage("x".repeat(5000)).length, LIMITS.messageChars);
 });
 
