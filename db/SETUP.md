@@ -27,7 +27,7 @@ npm run db:migrate
 ```bash
 PGSSL=require npm run db:migrate
 ```
-خروجی موفق باید شامل `applied 0001_core.sql and 0002_shared_identity_and_turns.sql` و `Database migrations complete.` باشد.
+خروجی موفق باید شامل `applied 0001_core.sql, 0002_shared_identity_and_turns.sql and 0003_identity_link_tokens.sql` و `Database migrations complete.` باشد.
 
 ## 3) محدودسازی دسترسی
 با حساب مالک، محتوای فایل `db/grants.example.sql` را اجرا کنید. این کار فقط دسترسی لازم را به `ro_runtime` می‌دهد و مالکیت جدول‌ها را منتقل نمی‌کند.
