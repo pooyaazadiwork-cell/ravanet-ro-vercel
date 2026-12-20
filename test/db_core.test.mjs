@@ -58,7 +58,7 @@ test("cross-channel identity mapping and turn idempotency are part of v2 schema"
 
 test("conversation context query is bounded and memory consent gated", async () => {
   const repository = await readFile(new URL("../ro-live/server/db/conversation_repository.mjs", import.meta.url), "utf8");
-  assert.ok(repository.includes('hasCurrentConsent(db, "memory_storage")'));
+  assert.ok(repository.includes("consents.memory_storage === true"));
   assert.ok(repository.includes("ORDER BY created_at DESC LIMIT $2"));
   assert.ok(repository.includes("ORDER BY user_confirmed DESC, updated_at DESC LIMIT $4"));
   assert.ok(repository.includes("withIdentityTransaction"));
