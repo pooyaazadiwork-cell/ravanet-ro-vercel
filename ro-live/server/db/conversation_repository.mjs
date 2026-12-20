@@ -172,6 +172,7 @@ export async function completeTurn({ verifiedIdentity, turnId, channel, reply })
       );
       return { persisted: false };
     }
+    const encrypted = encryptSensitiveText(safeReply);
     const turnResult = await db.query(
       "SELECT id,conversation_id,channel,status FROM ro.conversation_turns WHERE id=$1 AND user_id=ro.current_user_id() FOR UPDATE",
       [turnId]
