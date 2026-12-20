@@ -17,6 +17,7 @@ jobs:
         run: |
           node --check api/chat.js
           node --check api/chat-v2.js
+          node --check api/identity/link-token.js
           node --check ro-live/server/identity_assertion.mjs
           node --check ro-live/server/db/conversation_repository.mjs
           node --check api/health.js
