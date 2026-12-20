@@ -4,6 +4,7 @@ import { readFile } from "node:fs/promises";
 import { encryptSensitiveText, decryptSensitiveText } from "../db/crypto.mjs";
 
 const migration = await readFile(new URL("../db/migrations/0001_core.sql", import.meta.url), "utf8");
+const migration2 = await readFile(new URL("../db/migrations/0002_shared_identity_and_turns.sql", import.meta.url), "utf8");
 const docs = await readFile(new URL("../db/README.md", import.meta.url), "utf8");
 
 test("core schema contains required product domains", () => {
@@ -44,4 +45,22 @@ test("AES-256-GCM encryption round-trips and rejects tampering", () => {
   const tampered = Buffer.from(encrypted.ciphertext);
   tampered[tampered.length - 1] ^= 1;
   assert.throws(() => decryptSensitiveText(tampered, encrypted.keyVersion, config));
+});
+
+test("cross-channel identity mapping and turn idempotency are part of v2 schema", () => {
+  assert.match(migration2, /CREATE TABLE ro\\.user_identities/);
+  assert.match(migration2, /UNIQUE\\(provider, subject\\)/);
+  assert.match(migration2, /CREATE TABLE ro\\.conversation_turns/);
+  assert.match(migration2, /UNIQUE\\(user_id, request_id\\)/);
+  assert.match(migration2, /link_verified_identity/);
+  assert.match(migration2, /ON CONFLICT DO NOTHING/);
+});
+
+test("conversation context query is bounded and memory consent gated", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const repository = await readFile(new URL("../ro-live/server/db/conversation_repository.mjs", import.meta.url), "utf8");
+  assert.match(repository, /hasCurrentConsent\\(db, "memory_storage"\\)/);
+  assert.match(repository, /ORDER BY created_at DESC LIMIT \\$2/);
+  assert.match(repository, /ORDER BY user_confirmed DESC, updated_at DESC LIMIT \\$4/);
+  assert.match(repository, /withIdentityTransaction/);
 });
