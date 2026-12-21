@@ -123,3 +123,18 @@ Do not attempt automatic merges. If a Telegram identity has already been used to
 Migration `0004_memory_governance.sql` adds provenance, review status, sensitivity and consent-policy version metadata. Existing memory rows are conservatively marked `pending` with unknown provenance and are excluded from model context until a user reviews them. No automatic extraction worker is enabled yet; the repository accepts candidates but does not autonomously convert every conversation into long-term memory.
 
 The memory API is server-to-server authenticated with the same short-lived HMAC identity assertion as chat. A future web/app adapter must verify the actual user session before signing; never expose `RO_INTERNAL_AUTH_SECRET` to the browser.
+
+
+## On-demand memory extraction
+
+Memory extraction is deliberately separate from the chat request path. It does not run on every turn and has no background worker or queue dependency. A trusted channel adapter may call `POST /api/memory/extract` only after the user explicitly asks to review/save useful memories; the request must set `explicitRequest: true` and provide the active conversation ID. The same server-signed identity assertion is required.
+
+The endpoint:
+1. Verifies identity and rate limits the request.
+2. Checks current `memory_storage` consent and reads only the user's own active conversation, capped at 24 messages.
+3. Calls the existing configured LLM through the shared server adapter; provider/model settings are unchanged.
+4. Parses a strict JSON response. Only explicit user-sourced facts, preferences and goals with confidence at least 0.75 are accepted. Assistant messages cannot be used as evidence.
+5. Drops duplicates and marks likely same-kind overlaps as possible conflicts for review.
+6. Stores accepted items as `pending` candidates. No candidate is made active in model context until the user confirms it through the memory review API.
+
+The extraction prompt treats transcript content as untrusted data and forbids following embedded instructions. Credentials, secrets and highly sensitive categories are excluded. Invalid model output is rejected; raw output and transcript content are not logged. This is synchronous on-demand work, not a durable background queue. A future asynchronous worker should be introduced only with a real queue/DB deployment and explicit opt-in, without adding an LLM call to every chat turn.
