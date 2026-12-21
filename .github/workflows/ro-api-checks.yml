@@ -2,7 +2,7 @@ name: Ro quality gates
 on:
   pull_request:
   push:
-    branches: [main, "ai-core-hardening-*", "ro-conversation-*", "ro-product-*", "ro-data-core-*", "ro-platform-foundation-2.1", "ro-memory-governance-2.2"]
+    branches: [main, "ai-core-hardening-*", "ro-conversation-*", "ro-product-*", "ro-data-core-*", "ro-platform-foundation-2.1", "ro-memory-governance-2.2", "ro-memory-extraction-2.3"]
 jobs:
   test:
     runs-on: ubuntu-latest
@@ -22,6 +22,8 @@ jobs:
           node --check ro-live/server/db/conversation_repository.mjs
           node --check ro-live/server/db/memory_repository.mjs
           node --check api/memory.js
+          node --check api/memory/extract.js
+          node --check ro-live/server/memory_extractor.mjs
           node --check api/health.js
           node --check api/telegram.js
           node --check ro-live/server/domain_guard.mjs
