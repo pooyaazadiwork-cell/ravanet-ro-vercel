@@ -1,9 +1,9 @@
 name: Ravanet PostgreSQL Core
 on:
   pull_request:
-    branches: [main, ro-product-hardening-1.9, ro-data-core-2.0]
+    branches: [main, ro-product-hardening-1.9, ro-data-core-2.0, ro-platform-foundation-2.1, ro-memory-governance-2.2]
   push:
-    branches: [ro-data-core-2.0, ro-platform-foundation-2.1]
+    branches: [ro-data-core-2.0, ro-platform-foundation-2.1, ro-memory-governance-2.2]
   workflow_dispatch:
 
 jobs:
@@ -37,6 +37,8 @@ jobs:
           node --check api/chat-v2.js
           node --check ro-live/server/db/client.mjs
           node --check ro-live/server/db/consent_repository.mjs
+          node --check ro-live/server/db/memory_repository.mjs
+          node --check api/memory.js
           node --check db/repository.mjs
           node --check db/crypto.mjs
           node --check scripts/db-migrate.mjs
