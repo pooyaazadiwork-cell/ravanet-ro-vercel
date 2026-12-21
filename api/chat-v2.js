@@ -134,9 +134,7 @@ export default async function handler(req, res) {
       maxTokens: serverOutputTokens(process.env.RO_MAX_TOKENS)
     });
 
-    let reply = data.choices?.[0]?.message?.content || data.choices?.[0]?.text || "";
-    if (typeof reply !== "string" || !reply.trim()) throw new Error("empty_model_response");
-    reply = postFilter(reply.trim()).slice(0, 12000);
+    let reply = postFilter(completion.content).slice(0, 12000);
     const responseScope = validateResponseScope(reply);
     if (!responseScope.allowed) reply = enforceResponseScope(reply);
 
