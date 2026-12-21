@@ -12,7 +12,7 @@ const docs = await readFile(new URL("../db/README.md", import.meta.url), "utf8")
 
 test("core schema contains required product domains", () => {
   for (const table of ["users","user_profiles","consent_records","conversations","messages","memory_items","growth_entries","safety_events","therapist_profiles","handoff_requests","audit_events"]) {
-    assert.match(migration, new RegExp(`CREATE TABLE ro\\.${table}\\b`), `missing ${table}`);
+    assert.match(migration, new RegExp(`CREATE TABLE ro\\\\.${table}\\\\b`), `missing ${table}`);
   }
 });
 
