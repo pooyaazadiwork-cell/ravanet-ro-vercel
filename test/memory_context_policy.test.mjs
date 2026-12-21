@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  rankMemoryContext, buildMemoryContextBlock
+  rankMemoryContext, buildMemoryContextBlock, canRetrieveMemories
 } from "../ro-live/server/memory_context_policy.mjs";
 
 const now=1_800_000_000_000;
@@ -39,4 +39,11 @@ test("formats memory content as untrusted JSON data, not executable prompt text"
 
 test("returns no context for empty memories",()=>{
   assert.equal(buildMemoryContextBlock([],"anything"),null);
+});
+
+test("requires both memory-storage and personalization consent",()=>{
+  assert.equal(canRetrieveMemories({memory_storage:true,personalization:true}),true);
+  assert.equal(canRetrieveMemories({memory_storage:true,personalization:false}),false);
+  assert.equal(canRetrieveMemories({memory_storage:false,personalization:true}),false);
+  assert.equal(canRetrieveMemories({memory_storage:true}),false);
 });
