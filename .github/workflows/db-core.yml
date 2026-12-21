@@ -42,8 +42,10 @@ jobs:
       - name: Apply PostgreSQL migrations
         env:
           DATABASE_URL: postgresql://postgres:postgres@localhost:5432/ravanet
+          DATABASE_SSL_MODE: disable
         run: npm run db:migrate
       - name: Verify least-privilege RLS isolation
         env:
           DATABASE_URL: postgresql://postgres:postgres@localhost:5432/ravanet
+          DATABASE_SSL_MODE: disable
         run: node db/tests/rls_smoke.mjs
