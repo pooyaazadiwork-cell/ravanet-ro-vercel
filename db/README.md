@@ -5,9 +5,9 @@ PostgreSQL is the canonical persistence layer for Ravanet. This directory is the
 ## What this is
 - PostgreSQL schema and ordered SQL migrations.
 - User identity mapping to an external authentication provider. **No passwords or auth tokens are stored here.**
-- Consent ledger, conversations/messages, typed memory, growth goals/check-ins, legacy growth entries, safety events, therapist directory, handoff requests, and audit events.
+- Consent ledger, conversations/messages, typed memory, growth goals/check-ins, guided journeys/events, legacy growth entries, safety events, therapist directory, handoff requests, and audit events.
 - Per-user Row Level Security (RLS) as defense in depth.
-- Application-layer encrypted payload columns for sensitive conversation, memory, growth, and handoff content.
+- Application-layer encrypted payload columns for sensitive conversation, memory, growth, journey reflections, and handoff content.
 
 ## What this is not
 - It does not create a live database or cloud account.
@@ -46,7 +46,7 @@ The migration runner is intentionally fail-closed: it refuses to run without `DA
 
 ## Consent and memory rules
 - A current affirmative `conversation_storage` consent is required before storing conversation content.
-- A current affirmative `memory_storage` consent is required before creating memory items.\n- A separate affirmative `growth_tracking` consent is required before reading or writing growth goals/check-ins. AI-proposed goals additionally require `personalization` consent and remain pending until the user explicitly confirms them.\n- Growth check-ins are private self-reflections; optional mood labels are not clinical scores or diagnoses.
+- A current affirmative `memory_storage` consent is required before creating memory items.\n- A separate affirmative `growth_tracking` consent is required before reading or writing growth goals/check-ins. AI-proposed goals additionally require `personalization` consent and remain pending until the user explicitly confirms them.\n- A separate affirmative `journey_tracking` consent is required before starting or changing guided journeys or saving reflections. Journey reflections are encrypted; journey content is non-clinical and does not produce diagnostic scores.\n- Growth check-ins are private self-reflections; optional mood labels are not clinical scores or diagnoses.
 - Revocation stops future writes immediately. A deletion workflow must delete or crypto-shred existing content and record the completion.
 - `user_reported_fact`, `ai_observation`, and `professional_information` are separate by design. AI observations are not facts or diagnoses.
 - Memory retrieval must filter by owner, active status, expiry, consent, and user visibility. Do not silently infer a permanent memory from a single message.
@@ -57,4 +57,4 @@ Define and publish retention periods before launch. Support account export, corr
 
 ## Migrations
 Migrations are immutable after release. Add a new numbered file for every schema change. Never edit a migration that has been applied to a shared database.
-\n\n## Growth Engine\nMigration `0005_growth_engine.sql` adds encrypted user-directed goals and check-ins. The authenticated API contract is documented in `docs/GROWTH_ENGINE.md`. The web/app consent UI and server-side identity adapter are not included in this repository and must be integrated before enabling the feature.\n
+\n\n## Growth Engine\nMigration `0005_growth_engine.sql` adds encrypted user-directed goals and check-ins. The authenticated API contract is documented in `docs/GROWTH_ENGINE.md`. The web/app consent UI and server-side identity adapter are not included in this repository and must be integrated before enabling the feature.\n\n\n## Journey Engine\nMigration `0006_journey_engine.sql` adds consent-gated user journey progress and encrypted reflection events. The initial catalog and API contract are documented in `docs/JOURNEY_ENGINE.md`. Web/app consent screens and the authenticated identity adapter remain an integration dependency.\n
