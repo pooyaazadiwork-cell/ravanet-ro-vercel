@@ -4,6 +4,7 @@
  */
 import { isOriginAllowed } from "../ro-live/server/request_guard.mjs";
 import { verifyIdentityAssertion } from "../ro-live/server/identity_assertion.mjs";
+import { checkChatRateLimit } from "../ro-live/server/rate_limit.mjs";
 import {
   createMemoryCandidate, listMemoryItems, reviewMemoryItem,
   updateMemoryItem, deleteMemoryItem
@@ -37,6 +38,8 @@ export default async function handler(req,res){
   }
 
   try {
+    const rate=await checkChatRateLimit("memory:"+identity.provider+":"+identity.subject);
+    if(!rate.allowed) return json(res,429,{error:"memory_rate_limited"});
     if(req.method==="GET"){
       const items=await listMemoryItems({
         verifiedIdentity:identity,
@@ -72,6 +75,7 @@ export default async function handler(req,res){
   } catch(error){
     const known=new Map([
       ["memory_storage_consent_required",403],
+      ["memory_source_not_found",404],
       ["memory_not_found",404],
       ["invalid_memory_id",400],
       ["invalid_memory_kind",400],
