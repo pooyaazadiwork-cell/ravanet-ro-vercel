@@ -28,12 +28,9 @@ test("rejects unsupported targets and SSL modes", () => {
   assert.throws(() => getDatabaseConfig({ ...base, DATABASE_SSL_MODE: "insecure" }), /DATABASE_SSL_MODE/);
 });
 
-test("supports explicit local SSL disable and clamps pool limits", () => {
-  const config = getDatabaseConfig({
-    ...base,
-    DATABASE_SSL_MODE: "disable",
-    DB_POOL_MAX: "999"
-  });
+test("supports explicit local SSL disable and rejects unsafe pool limits", () => {
+  const config = getDatabaseConfig({ ...base, DATABASE_SSL_MODE: "disable" });
   assert.equal(config.ssl, false);
   assert.equal(config.poolMax, 5);
+  assert.throws(() => getDatabaseConfig({ ...base, DB_POOL_MAX: "999" }), /DB_POOL_MAX/);
 });
