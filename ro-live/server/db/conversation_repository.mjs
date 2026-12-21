@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { withIdentityTransaction } from "./client.mjs";
 import { getCurrentConsents } from "./consent_repository.mjs";
 import { encryptSensitiveText, decryptSensitiveText } from "../../../db/crypto.mjs";
-import { buildMemoryContextBlock } from "../memory_context_policy.mjs";
+import { buildMemoryContextBlock, canRetrieveMemories } from "../memory_context_policy.mjs";
 
 const CHANNELS = new Set(["web","app","telegram","voice","api"]);
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -121,7 +121,7 @@ export async function prepareTurn({
       );
     }
 
-    const memoryAllowed = safeMemoryLimit > 0 && consents.memory_storage === true && consents.personalization === true;
+    const memoryAllowed = safeMemoryLimit > 0 && canRetrieveMemories(consents);
     const { rows } = await db.query(
       `WITH recent_messages AS (
          SELECT 'message'::text AS row_kind, role, body_ciphertext AS payload_ciphertext,
