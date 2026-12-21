@@ -138,3 +138,12 @@ The endpoint:
 6. Stores accepted items as `pending` candidates. No candidate is made active in model context until the user confirms it through the memory review API.
 
 The extraction prompt treats transcript content as untrusted data and forbids following embedded instructions. Credentials, secrets and highly sensitive categories are excluded. Invalid model output is rejected; raw output and transcript content are not logged. This is synchronous on-demand work, not a durable background queue. A future asynchronous worker should be introduced only with a real queue/DB deployment and explicit opt-in, without adding an LLM call to every chat turn.
+
+
+## Memory retrieval and personalization consent
+
+Memory storage consent and personalization consent are separate. A confirmed memory is eligible for model context only while both current decisions are granted. If either is absent or revoked, the chat continues without long-term memory injection; conversation storage remains governed by its own consent.
+
+Before prompt construction, a deterministic policy ranks the already bounded set of confirmed, normal-sensitivity, non-expired memories using lexical relevance, provenance and recency. It caps the context to eight items and a small character budget. This is a lightweight relevance heuristic, not semantic search; it does not claim to understand synonyms or infer psychological traits.
+
+Memory text is serialized as JSON data inside a system-level context block, explicitly marked as untrusted data rather than instructions. This prevents line breaks or instruction-like text in a saved memory from being formatted as additional prompt directives. Current user messages always take precedence over stored context.
