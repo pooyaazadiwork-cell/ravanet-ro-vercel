@@ -30,11 +30,14 @@ function mapMemory(row) {
   };
 }
 
-export function validateMemoryCandidate(input) {
+export function validateMemoryCandidate(input,{allowProfessional=false}={}) {
   if (!input || !KINDS.has(input.kind)) throw new Error("invalid_memory_kind");
   const content=requiredText(input.content,"memory_content_required",2000);
   const provenance=input.provenance || "ai_observation";
   if (!PROVENANCE.has(provenance)) throw new Error("invalid_memory_provenance");
+  if (!allowProfessional && (provenance==="professional" || input.kind==="professional_information")) {
+    throw new Error("professional_provenance_requires_trusted_adapter");
+  }
   const sensitivity=input.sensitivity || "normal";
   if (!SENSITIVITY.has(sensitivity)) throw new Error("memory_sensitivity_blocked");
   if (input.sourceMessageId !== undefined && input.sourceMessageId !== null && !UUID.test(input.sourceMessageId)) {
