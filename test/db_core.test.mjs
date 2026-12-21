@@ -20,7 +20,7 @@ test("sensitive content is represented as ciphertext", () => {
   for (const field of ["body_ciphertext","content_ciphertext","payload_ciphertext","encrypted_context","user_note_ciphertext"]) {
     assert.ok(migration.includes(field), `missing encrypted field ${field}`);
   }
-  assert.doesNotMatch(migration, /body_text\\s+TEXT|message_text\\s+TEXT/i);
+  assert.doesNotMatch(migration, /body_text\s+TEXT|message_text\s+TEXT/i);
 });
 
 test("private user tables enable and force row-level security", () => {
