@@ -48,8 +48,8 @@ test("model context labels observations as uncertain and keeps only allowed role
     ],
     userText: "پیام جدید"
   });
-  assert.match(messages[1].content, /گزارش یا تأیید مستقیم کاربر/);
-  assert.match(messages[1].content, /برداشت احتمالی هوش مصنوعی که کاربر تأیید کرده است/);
+  assert.match(messages[1].content, /user_reported/);
+  assert.match(messages[1].content, /ai_observation_user_confirmed/);
   assert.equal(messages.filter(x => x.role === "system").length, 2);
   assert.equal(messages.at(-1).content, "پیام جدید");
   assert.equal(messages.some(x => x.content.includes("نباید وارد تاریخچه شود")), false);
