@@ -37,3 +37,13 @@ test("rejects confidence outside the normalized interval",()=>{
     kind:"goal",content:"هدف",confidence:1.2
   }),/invalid_memory_confidence/);
 });
+
+test("reserves professional provenance for a separately trusted adapter",()=>{
+  assert.throws(()=>validateMemoryCandidate({
+    kind:"professional_information",content:"verified note",provenance:"professional"
+  }),/professional_provenance_requires_trusted_adapter/);
+  const trusted=validateMemoryCandidate({
+    kind:"professional_information",content:"verified note",provenance:"professional"
+  },{allowProfessional:true});
+  assert.equal(trusted.provenance,"professional");
+});
