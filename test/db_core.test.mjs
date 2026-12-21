@@ -26,7 +26,7 @@ test("sensitive content is represented as ciphertext", () => {
 test("private user tables enable and force row-level security", () => {
   assert.match(migration, /ENABLE ROW LEVEL SECURITY/);
   assert.match(migration, /FORCE ROW LEVEL SECURITY/);
-  assert.match(migration, /ro\\.current_user_id\\(\\)/);
+  assert.ok(migration.includes("ro.current_user_id()"));
 });
 
 test("memory distinguishes user facts, AI observations and professional information", () => {
