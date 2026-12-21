@@ -83,3 +83,8 @@ export function buildMemoryContextBlock(memories = [], userText = "", options = 
     JSON.stringify(data)
   ].join("\n");
 }
+
+/** Both storage and personalization are separate opt-ins for model-context retrieval. */
+export function canRetrieveMemories(consents = {}) {
+  return consents.memory_storage === true && consents.personalization === true;
+}
