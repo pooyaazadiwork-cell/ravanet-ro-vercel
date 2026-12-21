@@ -5,7 +5,7 @@ PostgreSQL is the canonical persistence layer for Ravanet. This directory is the
 ## What this is
 - PostgreSQL schema and ordered SQL migrations.
 - User identity mapping to an external authentication provider. **No passwords or auth tokens are stored here.**
-- Consent ledger, conversations/messages, typed memory, growth goals/check-ins, guided journeys/events, legacy growth entries, safety events, therapist directory, handoff requests, and audit events.
+- Consent ledger, conversations/messages, typed memory, growth goals/check-ins, guided journeys/events, user-curated memory graph links, legacy growth entries, safety events, therapist directory, handoff requests, and audit events.
 - Per-user Row Level Security (RLS) as defense in depth.
 - Application-layer encrypted payload columns for sensitive conversation, memory, growth, journey reflections, and handoff content.
 
@@ -58,3 +58,6 @@ Define and publish retention periods before launch. Support account export, corr
 ## Migrations
 Migrations are immutable after release. Add a new numbered file for every schema change. Never edit a migration that has been applied to a shared database.
 \n\n## Growth Engine\nMigration `0005_growth_engine.sql` adds encrypted user-directed goals and check-ins. The authenticated API contract is documented in `docs/GROWTH_ENGINE.md`. The web/app consent UI and server-side identity adapter are not included in this repository and must be integrated before enabling the feature.\n\n\n## Journey Engine\nMigration `0006_journey_engine.sql` adds consent-gated user journey progress and encrypted reflection events. The initial catalog and API contract are documented in `docs/JOURNEY_ENGINE.md`. Web/app consent screens and the authenticated identity adapter remain an integration dependency.\n
+
+## Second Brain
+Migration `0007_memory_graph.sql` adds user-curated relationships between confirmed memories. Both `memory_storage` and `personalization` consent are required. See `docs/SECOND_BRAIN.md`; the web graph UI remains an integration dependency.
