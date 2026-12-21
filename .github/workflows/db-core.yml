@@ -3,7 +3,7 @@ on:
   pull_request:
     branches: [main, ro-product-hardening-1.9, ro-data-core-2.0, ro-platform-foundation-2.1, ro-memory-governance-2.2, ro-memory-extraction-2.3]
   push:
-    branches: [ro-data-core-2.0, ro-platform-foundation-2.1, ro-memory-governance-2.2]
+    branches: [ro-data-core-2.0, ro-platform-foundation-2.1, ro-memory-governance-2.2, ro-memory-extraction-2.3]
   workflow_dispatch:
 
 jobs:
