@@ -1,6 +1,6 @@
 import { withUserTransaction } from "./client.mjs";
 
-const PURPOSES = new Set(["conversation_storage","memory_storage","personalization","therapist_handoff","research_analytics"]);
+const PURPOSES = new Set(["conversation_storage","memory_storage","personalization","growth_tracking","therapist_handoff","research_analytics"]);
 
 export async function recordConsent({ verifiedUserId, purpose, policyVersion, granted }) {
   if (!PURPOSES.has(purpose)) throw new Error("invalid_consent_purpose");
