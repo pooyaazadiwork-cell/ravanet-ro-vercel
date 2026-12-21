@@ -5,7 +5,7 @@ Growth tracking is an opt-in, user-directed feature. It is not a treatment plan,
 ## Consent
 - The API requires current affirmative `growth_tracking` consent before reading or writing goals/check-ins.
 - AI-generated proposals additionally require `personalization` consent.
-- Revoking growth consent blocks future reads and writes. The user must retain a separate data export/deletion route; this API currently supports explicit deletion while consent is active only.
+- Revoking growth consent blocks new writes and status changes. Read-only listing and deletion remain available so the user can inspect or remove previously stored data.
 
 ## Endpoints
 All requests require the same short-lived server-signed identity assertion used by chat and memory. The browser must never receive `RO_INTERNAL_AUTH_SECRET`.
