@@ -15,8 +15,9 @@ function validateIdentity(identity) {
     throw new Error("verified_identity_required");
   }
 }
-function requireGrowthConsent(consents) {
-  if (consents.growth_tracking !== true) throw new Error("growth_tracking_consent_required");
+export function validateGrowthConsent(consents, origin="user_stated") {
+  if (consents?.growth_tracking !== true) throw new Error("growth_tracking_consent_required");
+  if (origin==="ai_suggestion" && consents?.personalization !== true) throw new Error("personalization_consent_required");
 }
 function mapGoal(row) {
   return {
@@ -47,8 +48,7 @@ export async function createGrowthGoal({verifiedIdentity,title,details=null,targ
   }
   return withIdentityTransaction(verifiedIdentity.provider,verifiedIdentity.subject,async db=>{
     const consents=await getCurrentConsents(db,["growth_tracking","personalization"]);
-    requireGrowthConsent(consents);
-    if(origin==="ai_suggestion" && consents.personalization!==true) throw new Error("personalization_consent_required");
+    validateGrowthConsent(consents,origin);
     const titleEncrypted=encryptSensitiveText(safeTitle);
     const detailsEncrypted=safeDetails?encryptSensitiveText(safeDetails):null;
     const {rows}=await db.query(
@@ -67,7 +67,7 @@ export async function listGrowthGoals({verifiedIdentity,includeArchived=false,li
   const n=Number(limit), safeLimit=Number.isInteger(n)?Math.max(1,Math.min(50,n)):30;
   return withIdentityTransaction(verifiedIdentity.provider,verifiedIdentity.subject,async db=>{
     const consents=await getCurrentConsents(db,["growth_tracking"]);
-    requireGrowthConsent(consents);
+    validateGrowthConsent(consents);
     const {rows}=await db.query(
       `SELECT * FROM ro.growth_goals WHERE user_id=ro.current_user_id()
        AND ($1::boolean OR status <> 'archived')
