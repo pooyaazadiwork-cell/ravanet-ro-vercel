@@ -101,10 +101,10 @@ export async function reviewMemoryItem({verifiedIdentity,memoryId,decision}) {
     if(consents.memory_storage!==true) throw new Error("memory_storage_consent_required");
     const {rows}=await db.query(
       `UPDATE ro.memory_items
-       SET review_status=$3,status=CASE WHEN $3='rejected' THEN 'rejected' ELSE 'active' END,
-         user_confirmed=($3='confirmed'),
-         confirmed_at=CASE WHEN $3='confirmed' THEN now() ELSE NULL END,
-         rejected_at=CASE WHEN $3='rejected' THEN now() ELSE NULL END,
+       SET review_status=$2,status=CASE WHEN $2='rejected' THEN 'rejected' ELSE 'active' END,
+         user_confirmed=($2='confirmed'),
+         confirmed_at=CASE WHEN $2='confirmed' THEN now() ELSE NULL END,
+         rejected_at=CASE WHEN $2='rejected' THEN now() ELSE NULL END,
          last_reviewed_at=now(),updated_at=now()
        WHERE id=$1 AND user_id=ro.current_user_id() AND status='active'
        RETURNING id,kind,content_ciphertext,encryption_key_version,provenance,review_status,
