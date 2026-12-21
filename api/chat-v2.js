@@ -12,6 +12,7 @@ import { cleanMessage, serverOutputTokens, isOriginAllowed, getClientIp } from "
 import { classifyProductScope, outOfScopeReply, validateResponseScope, enforceResponseScope } from "../ro-live/server/domain_guard.mjs";
 import { checkChatRateLimit } from "../ro-live/server/rate_limit.mjs";
 import { verifyIdentityAssertion } from "../ro-live/server/identity_assertion.mjs";
+import { createChatCompletion } from "../ro-live/server/llm/client.mjs";
 import {
   prepareTurn, completeTurn, failTurn, buildPersistedModelMessages
 } from "../ro-live/server/db/conversation_repository.mjs";
@@ -21,7 +22,6 @@ const SYSTEM = (() => {
   try { return readFileSync(join(__dirname, "../ro-live/server/system_prompt_v5.txt"), "utf8").trim(); }
   catch { return "تو رو هستی؛ همراه هوشمند روانت، نه درمانگر. فارسی طبیعی، همدل و کوتاه. تشخیص و دارو نده. در بحران کمک انسانی فوری را مقدم بدان."; }
 })();
-const TIMEOUT_MS = 45000;
 
 function cors(req, res) {
   const origin = req.headers?.origin;
@@ -38,12 +38,6 @@ function cors(req, res) {
 }
 function json(res, status, payload) {
   return res.status(status).json(payload);
-}
-function llmAuth(key) {
-  const value = String(key || "").trim();
-  if (/^apikey\s+/i.test(value) || /^Bearer\s+/i.test(value)) return value;
-  if (/^[0-9a-fA-F-]{16,}$/.test(value) || (value.includes("-") && !value.startsWith("sk-"))) return `apikey ${value}`;
-  return `Bearer ${value}`;
 }
 function crisisOrBoundary(safety) {
   if (safety.flags.includes("method") || safety.level >= 2) {
@@ -120,14 +114,6 @@ export default async function handler(req, res) {
       });
     }
 
-    const API_KEY = process.env.RO_LLM_API_KEY || process.env.RO_API_KEY || process.env.DEEPSEEK_API_KEY || process.env.OPENAI_API_KEY || "";
-    let BASE_URL = (process.env.RO_LLM_BASE_URL || process.env.RO_BASE_URL || process.env.DEEPSEEK_BASE_URL || process.env.OPENAI_BASE_URL || "").replace(/\/+$/, "");
-    const MODEL = process.env.RO_LLM_MODEL || process.env.RO_MODEL || process.env.DEEPSEEK_MODEL || process.env.OPENAI_MODEL || "";
-    if (!API_KEY || !BASE_URL || !MODEL) {
-      if (turn.persisted && turn.turnId) await failTurn({ verifiedIdentity: identity, turnId: turn.turnId });
-      return json(res, 503, { error: "model_not_configured" });
-    }
-    if (!/\/v1$/i.test(BASE_URL)) BASE_URL += "/v1";
 
     let messages = buildPersistedModelMessages({
       systemPrompt: SYSTEM,
@@ -143,23 +129,10 @@ export default async function handler(req, res) {
       });
     } catch { /* RAG is best-effort. */ }
 
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
-    let data;
-    try {
-      const upstream = await fetch(`${BASE_URL}/chat/completions`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: llmAuth(API_KEY) },
-        body: JSON.stringify({
-          model: MODEL, temperature: 0.65,
-          max_tokens: serverOutputTokens(process.env.RO_MAX_TOKENS), messages
-        }),
-        signal: controller.signal
-      });
-      if (!upstream.ok) throw new Error("model_upstream_error");
-      try { data = await upstream.json(); }
-      catch { throw new Error("invalid_model_response"); }
-    } finally { clearTimeout(timer); }
+    const completion = await createChatCompletion({
+      messages,
+      maxTokens: serverOutputTokens(process.env.RO_MAX_TOKENS)
+    });
 
     let reply = data.choices?.[0]?.message?.content || data.choices?.[0]?.text || "";
     if (typeof reply !== "string" || !reply.trim()) throw new Error("empty_model_response");
@@ -181,7 +154,7 @@ export default async function handler(req, res) {
     }
 
     return json(res, 200, {
-      reply, mode: "presence", source: "llm", model: MODEL,
+      reply, mode: "presence", source: "llm", model: completion.model,
       quality: responseScope.allowed ? "ok" : "scope_filtered",
       safety: { level: safety.level, flags: safety.flags },
       persisted, conversationId: turn.conversationId || null,
@@ -191,7 +164,9 @@ export default async function handler(req, res) {
     if (turn?.persisted && turn.turnId && identity) {
       await failTurn({ verifiedIdentity: identity, turnId: turn.turnId }).catch(() => {});
     }
-    if (error?.name === "AbortError") return json(res, 504, { error: "model_timeout", reply: "پاسخ‌گویی کمی طول کشید؛ دوباره تلاش کن." });
+    if (error?.message === "llm_timeout") return json(res, 504, { error: "model_timeout", reply: "پاسخ‌گویی کمی طول کشید؛ دوباره تلاش کن." });
+    if (["llm_not_configured", "llm_base_url_invalid"].includes(error?.message)) return json(res, 503, { error: "model_not_configured" });
+    if (["llm_upstream_error", "llm_upstream_unavailable", "llm_invalid_response", "llm_empty_response"].includes(error?.message)) return json(res, 502, { error: "model_upstream_failed", reply: "سرویس پاسخ‌گویی موقتاً در دسترس نیست؛ دوباره تلاش کن." });
     if (error instanceof SyntaxError) return json(res, 400, { error: "invalid_json" });
     const safeErrors = new Set([
       "DATABASE_RUNTIME_URL is not configured", "data_encryption_not_configured",
