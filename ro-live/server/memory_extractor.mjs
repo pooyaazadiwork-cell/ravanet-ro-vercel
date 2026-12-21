@@ -46,6 +46,13 @@ export function buildMemoryExtractionMessages(messages) {
   ];
 }
 
+function containsSensitiveDetail(value) {
+  return /(?:password|passcode|api[_ -]?key|secret|token)\\s*[:=]/i.test(value) ||
+    /[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}/i.test(value) ||
+    /(?:خیابان|کوچه|پلاک|واحد|کد ?ملی|شماره کارت|شماره حساب)/i.test(value) ||
+    /(?:diagnos(?:is|ed)|تشخیص پزشکی|دارو(?:ی|ها)?ی? مصرفی|suicid(?:e|al)|خودکشی|سوءاستفاده جنسی)/i.test(value);
+}
+
 function parseJsonObject(raw) {
   if (typeof raw !== "string" || raw.length > 12000) throw new Error("memory_extraction_response_invalid");
   const trimmed = raw.trim().replace(/^\uFEFF/, "");
