@@ -1,64 +1,57 @@
-# ساخت دیتابیس واقعی روانت
+# راه‌اندازی PostgreSQL روانت روی Liara
 
-این راهنما برای PostgreSQL مدیریت‌شده یا سرور PostgreSQL خودتان است. اطلاعات اتصال و کلیدها را در چت یا GitHub قرار ندهید.
+این پروژه از PostgreSQL استاندارد استفاده می‌کند. مقصد اولیه میزبانی دیتابیس **Liara PostgreSQL** است؛ کد به SDK اختصاصی Liara وابسته نیست و از درایور رسمی Node.js یعنی `pg` استفاده می‌کند.
 
-## 1) ایجاد دیتابیس
-- یک دیتابیس خالی و مستقل با نامی مثل `ravanet` بسازید؛ از دیتابیس عملیاتی پروژه دیگری استفاده نکنید.
-- PostgreSQL 15 یا 16 را انتخاب کنید.
-- یک کاربر/اتصال مالک برای اجرای Migrationها داشته باشید.
-- یک کاربر جدا به نام `ro_runtime` بسازید. این کاربر نباید مالک جدول‌ها، superuser یا دارای `BYPASSRLS` باشد.
+## 1) ساخت دیتابیس در Liara
+1. در پنل Liara یک سرویس PostgreSQL مستقل برای روانت بسازید (ترجیحاً PostgreSQL 16).
+2. دیتابیس را فقط برای روانت اختصاص دهید؛ از دیتابیس عملیاتی پروژه دیگری استفاده نکنید.
+3. اطلاعات اتصال را از پنل Liara بردارید. آن‌ها را در GitHub یا چت قرار ندهید.
+4. برای اجرای migration از حساب مالک/مدیر دیتابیس استفاده کنید و برای اجرای API یک حساب محدود و جداگانه `ro_runtime` در نظر بگیرید. اگر پلن/پنل Liara ساخت role جداگانه را محدود می‌کند، قبل از اتصال Production باید راهکار دسترسی حداقلی را بررسی کنیم؛ هرگز URL مالک را به runtime ندهید.
 
-اگر سرویس شما ساخت Role از SQL را مجاز می‌کند، با حساب مالک اجرا کنید:
-```sql
-CREATE ROLE ro_runtime LOGIN PASSWORD 'A_LONG_RANDOM_PASSWORD';
-```
-در سرویس‌هایی که مدیریت Role از پنل انجام می‌شود، همان‌جا Role را بسازید.
-
-## 2) اجرای Migration
-در پوشه ریشه مخزن:
+## 2) تنظیم محیط توسعه
+در ریشه پروژه:
 ```bash
 npm install
 ```
-سپس متغیر `DATABASE_URL` را فقط در ترمینال خودتان روی connection string مالک تنظیم کنید و اجرا کنید:
+
+تنظیمات مرکزی دیتابیس در `ro-live/server/config/database.mjs` است. هیچ ماژولی نباید connection string یا تنظیمات SSL را مستقلاً تفسیر کند.
+
+متغیرها:
+- `DATABASE_TARGET=liara`: برچسب زیرساختی برای مستندسازی/تشخیص محیط؛ منطق برنامه همچنان PostgreSQL عمومی است.
+- `DATABASE_SSL_MODE=require`: اتصال رمزنگاری‌شده با اعتبارسنجی گواهی.
+- `DATABASE_URL`: connection string حساب migration/مالک؛ فقط برای اجرای migration.
+- `DATABASE_RUNTIME_URL`: connection string حساب محدود runtime؛ فقط در محیط سرور.
+- `DB_POOL_MAX`, `DB_IDLE_TIMEOUT_MS`, `DB_CONNECTION_TIMEOUT_MS`, `DB_STATEMENT_TIMEOUT_MS`: محدودیت‌های pool و timeout.
+
+در محیط محلی، فقط در صورت نیاز می‌توان `DATABASE_SSL_MODE=disable` گذاشت. برای سرویس ابری، SSL را خاموش نکنید. اگر Liara گواهی CA اختصاصی ارائه کند، باید CA را به‌شکل امن به تنظیمات اضافه کنیم؛ اعتبارسنجی TLS را با `rejectUnauthorized=false` دور نزنید.
+
+## 3) اجرای migration
+`DATABASE_URL` را فقط در ترمینال امن خودتان روی آدرس حساب migration تنظیم کنید و اجرا کنید:
 ```bash
 npm run db:migrate
 ```
-برای ارائه‌دهنده‌هایی که SSL اجباری دارند:
-```bash
-PGSSL=require npm run db:migrate
-```
-خروجی موفق باید شامل `applied 0001_core.sql, 0002_shared_identity_and_turns.sql and 0003_identity_link_tokens.sql` و `Database migrations complete.` باشد.
+Migrationها نسخه و checksum دارند؛ تغییر فایل migration که قبلاً اجرا شده باشد با خطای checksum متوقف می‌شود. خروجی موفق باید برای هر سه migration پیام `applied` یا `skip` و در پایان `Database migrations complete.` داشته باشد.
 
-## 3) محدودسازی دسترسی
-با حساب مالک، محتوای فایل `db/grants.example.sql` را اجرا کنید. این کار فقط دسترسی لازم را به `ro_runtime` می‌دهد و مالکیت جدول‌ها را منتقل نمی‌کند.
+## 4) دسترسی runtime
+با حساب مالک، فایل `db/grants.example.sql` را بررسی و اجرا کنید تا مجوزهای محدود به `ro_runtime` داده شود. Runtime نباید superuser، مالک جدول یا دارای `BYPASSRLS` باشد. اگر ساخت role/اعمال grant در طرح Liara در دسترس نبود، قبل از فعال‌سازی ذخیره‌سازی باید راهکار رسمی همان پلن را مشخص کنیم.
 
-## 4) کلید رمزنگاری
-یک کلید ۳۲ بایتی تصادفی بسازید:
+## 5) کلیدهای امنیتی
+کلید AES-256 را تولید کنید:
 ```bash
 openssl rand -base64 32
 ```
-خروجی را در Secret Manager ارائه‌دهنده یا Environment Variables امن Vercel ذخیره کنید:
-- `RO_DATA_ENCRYPTION_KEYS`: JSON مثل `{"v1":"خروجی_کلید"}`
-- `RO_DATA_ENCRYPTION_ACTIVE_VERSION`: مقدار `v1`
+سپس فقط در Secret Manager یا Environment Variables سمت سرور ذخیره کنید:
+- `RO_DATA_ENCRYPTION_KEYS={"v1":"BASE64_KEY"}`
+- `RO_DATA_ENCRYPTION_ACTIVE_VERSION=v1`
 
-کلید را در فایل، GitHub، چت یا دیتابیس ذخیره نکنید. نسخه‌های قبلی کلید را تا پایان مهاجرت داده‌ها نگه دارید.
-
-## 5) هویت مشترک کانال‌ها و کلید داخلی
-
-برای اتصال امن وب، اپ و تلگرام به یک حساب مشترک، راهنمای `docs/CHAT_PIPELINE.md` را اجرا کنید. هر Adapter باید هویت را خودش اعتبارسنجی کند و فقط از سمت سرور یک assertion امضاشده بسازد؛ مرورگر نباید کلید امضا را داشته باشد.
-
-یک secret مستقل بسازید:
-
+کلید HMAC مستقل:
 ```bash
 openssl rand -hex 32
 ```
+در `RO_INTERNAL_AUTH_SECRET` قرار دهید. این secret فقط بین API و adapterهای مورداعتماد سمت سرور مشترک است؛ هرگز به مرورگر یا اپ کلاینت ندهید.
 
-آن را فقط در Environment Variables سمت سرور Vercel و Secret Manager سرویس‌های واسط قرار دهید: `RO_INTERNAL_AUTH_SECRET`. مقدار آن نباید در GitHub، کد فرانت‌اند یا چت قرار بگیرد.
-
-## 6) متغیرهای اتصال
-- `DATABASE_URL`: فقط برای Migration؛ هرگز در فرانت‌اند یا محیط عمومی قرار نگیرد.
-- `DATABASE_RUNTIME_URL`: اتصال محدود `ro_runtime`؛ فقط در محیط سرور.
-- `RO_INTERNAL_AUTH_SECRET`: کلید HMAC مشترک بین API و Adapterهای سروری؛ حداقل ۳۲ بایت.
-- `RO_DATA_ENCRYPTION_KEYS` و `RO_DATA_ENCRYPTION_ACTIVE_VERSION`: فقط در محیط سرور.
-
-**فعلاً این متغیرها را به Production وصل نکنید.** تا زمانی که احراز هویت واقعی، رضایت ذخیره‌سازی و جریان حذف/بازبینی حافظه در API تکمیل و تست نشده‌اند، چت فعلی چیزی را در دیتابیس ذخیره نمی‌کند. بعد از ساخت دیتابیس فقط نتیجه Migration و اعمال مجوزها را تأیید کنید؛ رمزها و connection string را ارسال نکنید.
+## 6) قبل از فعال‌سازی
+- هرگز connection string یا secret را در چت ارسال نکنید.
+- ابتدا روی Preview و با داده آزمایشی تست می‌کنیم.
+- تست RLS، نقش runtime، TLS، رضایت ذخیره‌سازی، حذف/بازبینی حافظه و اتصال احراز هویت واقعی باید موفق باشد.
+- تا پیش از تأیید صریح، Production را به دیتابیس جدید وصل نکنید.
