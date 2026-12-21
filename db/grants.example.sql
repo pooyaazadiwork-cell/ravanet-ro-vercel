@@ -15,7 +15,7 @@ REVOKE ALL ON ro.users FROM ro_runtime;
 -- User-scoped application tables: RLS remains enabled and forced.
 GRANT SELECT, INSERT, UPDATE, DELETE ON
   ro.user_profiles, ro.consent_records, ro.conversations, ro.messages,
-  ro.memory_items, ro.growth_entries, ro.growth_goals, ro.growth_checkins, ro.user_journeys, ro.journey_events, ro.handoff_requests, ro.conversation_turns
+  ro.memory_items, ro.growth_entries, ro.growth_goals, ro.growth_checkins, ro.user_journeys, ro.journey_events, ro.memory_links, ro.handoff_requests, ro.conversation_turns
 TO ro_runtime;
 GRANT INSERT ON ro.safety_events TO ro_runtime;
 GRANT INSERT ON ro.identity_link_tokens TO ro_runtime;
