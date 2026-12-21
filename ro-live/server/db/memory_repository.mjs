@@ -110,6 +110,7 @@ export async function reviewMemoryItem({verifiedIdentity,memoryId,decision}) {
       `UPDATE ro.memory_items
        SET review_status=$2,status=CASE WHEN $2='rejected' THEN 'rejected' ELSE 'active' END,
          user_confirmed=($2='confirmed'),
+         provenance=CASE WHEN $2='confirmed' AND provenance='unknown' THEN 'user_reported' ELSE provenance END,
          confirmed_at=CASE WHEN $2='confirmed' THEN now() ELSE NULL END,
          rejected_at=CASE WHEN $2='rejected' THEN now() ELSE NULL END,
          last_reviewed_at=now(),updated_at=now()
@@ -135,7 +136,7 @@ export async function updateMemoryItem({verifiedIdentity,memoryId,content,kind})
     const encrypted=encryptSensitiveText(safeContent);
     const {rows}=await db.query(
       `UPDATE ro.memory_items SET kind=$2,content_ciphertext=$3,encryption_key_version=$4,
-        provenance='user_reported',review_status='confirmed',sensitivity='normal',
+        provenance='user_reported',review_status='confirmed',
         user_confirmed=TRUE,confirmed_at=now(),rejected_at=NULL,last_reviewed_at=now(),updated_at=now()
        WHERE id=$1 AND user_id=ro.current_user_id() AND status='active'
        RETURNING id,kind,content_ciphertext,encryption_key_version,provenance,review_status,
