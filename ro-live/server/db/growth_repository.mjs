@@ -43,7 +43,7 @@ export async function createGrowthGoal({verifiedIdentity,title,details=null,targ
   const safeTitle=requiredText(title,"growth_goal_title_required",180);
   const safeDetails=details===null?null:requiredText(details,"growth_goal_details_invalid",2000);
   if (!["user_stated","ai_suggestion"].includes(origin)) throw new Error("invalid_growth_goal_origin");
-  if (targetDate!==null && (typeof targetDate!=="string" || !/^\\d{4}-\\d{2}-\\d{2}$/.test(targetDate) || Number.isNaN(Date.parse(targetDate)))) {
+  if (targetDate!==null && (typeof targetDate!=="string" || !/^\d{4}-\d{2}-\d{2}$/.test(targetDate) || Number.isNaN(Date.parse(targetDate)))) {
     throw new Error("invalid_growth_target_date");
   }
   return withIdentityTransaction(verifiedIdentity.provider,verifiedIdentity.subject,async db=>{
@@ -84,7 +84,7 @@ export async function reviewGrowthGoal({verifiedIdentity,goalId,decision}) {
   if(!["confirm","reject"].includes(decision)) throw new Error("invalid_growth_goal_decision");
   return withIdentityTransaction(verifiedIdentity.provider,verifiedIdentity.subject,async db=>{
     const consents=await getCurrentConsents(db,["growth_tracking"]);
-    requireGrowthConsent(consents);
+    validateGrowthConsent(consents);
     const {rows}=await db.query(
       `UPDATE ro.growth_goals SET review_status=$2,status=$3,updated_at=now()
        WHERE id=$1 AND user_id=ro.current_user_id() AND review_status='pending'
@@ -102,7 +102,7 @@ export async function updateGrowthGoal({verifiedIdentity,goalId,status}) {
   if(!["active","paused","completed","archived"].includes(status)) throw new Error("invalid_growth_goal_status");
   return withIdentityTransaction(verifiedIdentity.provider,verifiedIdentity.subject,async db=>{
     const consents=await getCurrentConsents(db,["growth_tracking"]);
-    requireGrowthConsent(consents);
+    validateGrowthConsent(consents);
     const {rows}=await db.query(
       `UPDATE ro.growth_goals SET status=$2,completed_at=CASE WHEN $2='completed' THEN COALESCE(completed_at,now()) ELSE NULL END,updated_at=now()
        WHERE id=$1 AND user_id=ro.current_user_id() AND review_status='confirmed' RETURNING *`,
@@ -130,7 +130,7 @@ export async function createGrowthCheckin({verifiedIdentity,goalId=null,note,moo
   if(moodLabel!==null && !MOODS.has(moodLabel)) throw new Error("invalid_growth_mood");
   return withIdentityTransaction(verifiedIdentity.provider,verifiedIdentity.subject,async db=>{
     const consents=await getCurrentConsents(db,["growth_tracking"]);
-    requireGrowthConsent(consents);
+    validateGrowthConsent(consents);
     if(goalId){
       const owned=await db.query("SELECT id FROM ro.growth_goals WHERE id=$1 AND user_id=ro.current_user_id() AND status='active' AND review_status='confirmed'",[goalId]);
       if(!owned.rowCount) throw new Error("growth_goal_not_found");
@@ -151,7 +151,7 @@ export async function listGrowthCheckins({verifiedIdentity,goalId=null,limit=30}
   const n=Number(limit),safeLimit=Number.isInteger(n)?Math.max(1,Math.min(50,n)):30;
   return withIdentityTransaction(verifiedIdentity.provider,verifiedIdentity.subject,async db=>{
     const consents=await getCurrentConsents(db,["growth_tracking"]);
-    requireGrowthConsent(consents);
+    validateGrowthConsent(consents);
     const {rows}=await db.query(
       `SELECT * FROM ro.growth_checkins WHERE user_id=ro.current_user_id() AND ($1::uuid IS NULL OR goal_id=$1)
        ORDER BY created_at DESC LIMIT $2`,
