@@ -38,8 +38,8 @@ test("model context labels observations as uncertain and keeps only allowed role
   const messages = buildPersistedModelMessages({
     systemPrompt: "system",
     memories: [
-      { kind: "user_reported_fact", content: "گزارش کاربر", userConfirmed: true },
-      { kind: "ai_observation", content: "برداشت", userConfirmed: false }
+      { kind: "user_reported_fact", provenance: "user_reported", content: "گزارش کاربر", userConfirmed: true },
+      { kind: "ai_observation", provenance: "ai_observation", content: "برداشت", userConfirmed: true }
     ],
     history: [
       { role: "user", content: "قبلی" },
@@ -48,8 +48,8 @@ test("model context labels observations as uncertain and keeps only allowed role
     ],
     userText: "پیام جدید"
   });
-  assert.match(messages[1].content, /گزارش خود کاربر/);
-  assert.match(messages[1].content, /برداشت احتمالی هوش مصنوعی/);
+  assert.match(messages[1].content, /گزارش یا تأیید مستقیم کاربر/);
+  assert.match(messages[1].content, /برداشت احتمالی هوش مصنوعی که کاربر تأیید کرده است/);
   assert.equal(messages.filter(x => x.role === "system").length, 2);
   assert.equal(messages.at(-1).content, "پیام جدید");
   assert.equal(messages.some(x => x.content.includes("نباید وارد تاریخچه شود")), false);
