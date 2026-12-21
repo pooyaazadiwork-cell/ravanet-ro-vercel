@@ -7,6 +7,7 @@ const migration = await readFile(new URL("../db/migrations/0001_core.sql", impor
 const migration2 = await readFile(new URL("../db/migrations/0002_shared_identity_and_turns.sql", import.meta.url), "utf8");
 const migration3 = await readFile(new URL("../db/migrations/0003_identity_link_tokens.sql", import.meta.url), "utf8");
 const migration4 = await readFile(new URL("../db/migrations/0004_memory_governance.sql", import.meta.url), "utf8");
+const migration5 = await readFile(new URL("../db/migrations/0005_growth_engine.sql", import.meta.url), "utf8");
 const docs = await readFile(new URL("../db/README.md", import.meta.url), "utf8");
 
 test("core schema contains required product domains", () => {
@@ -83,4 +84,14 @@ test("memory governance requires provenance and explicit review before retrieval
   assert.match(migration4, /ADD COLUMN sensitivity TEXT/);
   assert.match(migration4, /review_status='pending'/);
   assert.match(migration4, /memory_confirmed_retrieval_idx/);
+});
+
+test("growth engine is private, encrypted and requires a dedicated consent purpose", () => {
+  assert.match(migration5, /growth_tracking/);
+  assert.match(migration5, /CREATE TABLE ro\\.growth_goals/);
+  assert.match(migration5, /CREATE TABLE ro\\.growth_checkins/);
+  assert.match(migration5, /ENABLE ROW LEVEL SECURITY/);
+  assert.match(migration5, /FORCE ROW LEVEL SECURITY/);
+  assert.match(migration5, /title_ciphertext BYTEA/);
+  assert.match(migration5, /note_ciphertext BYTEA/);
 });
