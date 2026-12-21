@@ -166,3 +166,32 @@ export async function deleteMemoryItem({verifiedIdentity,memoryId}) {
     return {deleted:true,id:memoryId};
   });
 }
+
+
+/** Read a bounded, owner-scoped transcript only after explicit memory-storage consent. */
+export async function getMemoryExtractionContext({verifiedIdentity,conversationId,limit=24}) {
+  validateIdentity(verifiedIdentity);
+  if(!UUID.test(conversationId || "")) throw new Error("invalid_conversation_id");
+  const safeLimit=Math.max(4,Math.min(30,Number.isInteger(Number(limit))?Number(limit):24));
+  return withIdentityTransaction(verifiedIdentity.provider,verifiedIdentity.subject,async db=>{
+    const consents=await getCurrentConsents(db,["memory_storage"]);
+    if(consents.memory_storage!==true) throw new Error("memory_storage_consent_required");
+    const owned=await db.query(
+      "SELECT id FROM ro.conversations WHERE id=$1 AND user_id=ro.current_user_id() AND status='active' AND deleted_at IS NULL",
+      [conversationId]
+    );
+    if(!owned.rowCount) throw new Error("conversation_not_found");
+    const {rows}=await db.query(
+      `SELECT id,role,body_ciphertext,encryption_key_version,created_at
+       FROM ro.messages WHERE conversation_id=$1 AND user_id=ro.current_user_id()
+         AND deleted_at IS NULL AND role IN ('user','assistant')
+       ORDER BY created_at DESC LIMIT $2`,
+      [conversationId,safeLimit]
+    );
+    return rows.reverse().map(row=>({
+      id:row.id,role:row.role,
+      content:decryptSensitiveText(row.body_ciphertext,row.encryption_key_version),
+      createdAt:row.created_at
+    }));
+  });
+}
