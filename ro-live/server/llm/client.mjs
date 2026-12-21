@@ -48,7 +48,8 @@ export function getLlmRuntimeConfig(env = process.env) {
 export async function createChatCompletion({
   messages,
   env = process.env,
-  fetchImpl = globalThis.fetch
+  fetchImpl = globalThis.fetch,
+  maxTokens = 700
 }) {
   if (!Array.isArray(messages) || messages.length === 0) {
     throw new Error("llm_messages_required");
@@ -68,7 +69,7 @@ export async function createChatCompletion({
       body: JSON.stringify({
         model: config.model,
         temperature: 0.65,
-        max_tokens: Number(env.RO_MAX_TOKENS) || 700,
+        max_tokens: Number.isInteger(maxTokens) && maxTokens > 0 ? maxTokens : 700,
         messages
       }),
       signal: controller.signal
