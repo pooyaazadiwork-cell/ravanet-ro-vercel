@@ -46,6 +46,9 @@ The database is not called once per token. It is not queried repeatedly while th
 
 - Without affirmative `conversation_storage` consent, the user can still chat, but the turn is ephemeral: no transcript or long-term memory is written/read and no conversation ID is returned.
 - Without `memory_storage` consent, chat history may be used (if conversation storage consent exists), but long-term memories are not retrieved or written.
+- New memory candidates start as `pending`; only a deliberate user confirmation makes them eligible for retrieval. AI observations retain their provenance label and are never presented as user-reported facts.
+- The authenticated `GET/POST/PATCH/DELETE /api/memory` endpoint supports listing, proposing, confirming/rejecting, editing and hard-deleting memory items. Listing/deletion remain available after consent revocation so users can inspect or remove stored data; creation, confirmation and editing require current memory consent.
+- Memory context retrieval now requires `review_status='confirmed'`, `sensitivity='normal'`, active status, non-expired data and current memory consent.
 - Crisis and out-of-scope checks run before persistence. Crisis support never depends on memory or storage consent.
 - Message and memory content is encrypted with AES-256-GCM before insertion.
 - Context retrieval is owner-scoped by RLS, status, expiry, consent and a strict row limit.
@@ -113,3 +116,10 @@ The shared endpoint and database repository are implemented in this repository. 
 The web/app adapter must verify the user's authenticated session and sign a short-lived assertion with channel `web` or `app`. It then calls `POST /api/identity/link-token` server-to-server. The endpoint returns a 32-byte random token, shown once to the user. In Telegram private chat, the user sends `/link TOKEN`. The webhook verifies Telegram's secret token and consumes the token through the database's SECURITY DEFINER function. The database stores only the SHA-256 digest, expires the token after 10 minutes and allows one successful use.
 
 Do not attempt automatic merges. If a Telegram identity has already been used to create a separate account before linking, the link operation rejects the conflict rather than silently merging private histories; that case needs a deliberate account-recovery/merge workflow.
+
+
+## Memory governance
+
+Migration `0004_memory_governance.sql` adds provenance, review status, sensitivity and consent-policy version metadata. Existing memory rows are conservatively marked `pending` with unknown provenance and are excluded from model context until a user reviews them. No automatic extraction worker is enabled yet; the repository accepts candidates but does not autonomously convert every conversation into long-term memory.
+
+The memory API is server-to-server authenticated with the same short-lived HMAC identity assertion as chat. A future web/app adapter must verify the actual user session before signing; never expose `RO_INTERNAL_AUTH_SECRET` to the browser.

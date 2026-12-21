@@ -20,7 +20,7 @@ function decodeRows(rows) {
     else memories.push({
       kind: row.memory_kind, content,
       confidence: row.confidence === null ? null : Number(row.confidence),
-      userConfirmed: row.user_confirmed, createdAt: row.created_at
+      provenance: row.provenance || "unknown", userConfirmed: row.user_confirmed, createdAt: row.created_at
     });
   }
   return { history, memories };
@@ -125,7 +125,7 @@ export async function prepareTurn({
       `WITH recent_messages AS (
          SELECT 'message'::text AS row_kind, role, body_ciphertext AS payload_ciphertext,
                 encryption_key_version, created_at, NULL::text AS memory_kind,
-                NULL::numeric AS confidence, FALSE AS user_confirmed
+                NULL::numeric AS confidence, FALSE AS user_confirmed, NULL::text AS provenance
          FROM (
            SELECT role,body_ciphertext,encryption_key_version,created_at
            FROM ro.messages
@@ -138,10 +138,11 @@ export async function prepareTurn({
        active_memories AS (
          SELECT 'memory'::text AS row_kind, NULL::text AS role,
                 content_ciphertext AS payload_ciphertext, encryption_key_version,
-                updated_at AS created_at, kind AS memory_kind, confidence,user_confirmed
+                updated_at AS created_at, kind AS memory_kind, confidence,user_confirmed,provenance
          FROM ro.memory_items
          WHERE $3::boolean
            AND user_id=ro.current_user_id() AND status='active'
+           AND review_status='confirmed' AND sensitivity='normal'
            AND (expires_at IS NULL OR expires_at>now())
          ORDER BY user_confirmed DESC, updated_at DESC LIMIT $4
        )
@@ -210,14 +211,13 @@ export function buildPersistedModelMessages({ systemPrompt, history = [], memori
   const messages = [{ role: "system", content: systemPrompt }];
   if (memories.length) {
     const labels = {
-      user_reported_fact: "گزارش خود کاربر",
-      ai_observation: "برداشت احتمالی هوش مصنوعی، نه واقعیت قطعی",
-      professional_information: "اطلاعات ثبت‌شده توسط متخصص",
-      preference: "ترجیح کاربر",
-      goal: "هدف ثبت‌شده کاربر"
+      user_reported: "گزارش یا تأیید مستقیم کاربر",
+      ai_observation: "برداشت احتمالی هوش مصنوعی که کاربر تأیید کرده است",
+      professional: "اطلاعات ثبت‌شده توسط متخصص",
+      unknown: "اطلاعات با منشأ نامشخص"
     };
     const lines = memories.slice(-12).map((item) =>
-      `- [${labels[item.kind] || "اطلاعات زمینه‌ای"}]${item.userConfirmed ? " [تأییدشده توسط کاربر]" : ""} ${item.content.slice(0,500)}`
+      `- [${labels[item.provenance] || "اطلاعات زمینه‌ای"}]${item.userConfirmed ? " [تأییدشده توسط کاربر]" : ""} ${item.content.slice(0,500)}`
     );
     messages.push({
       role: "system",
