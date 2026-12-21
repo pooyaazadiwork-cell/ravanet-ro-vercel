@@ -52,6 +52,8 @@ export function validateMemoryCandidate(input) {
 export async function createMemoryCandidate({verifiedIdentity,input,policyVersion}) {
   validateIdentity(verifiedIdentity);
   const candidate=validateMemoryCandidate(input);
+  if(candidate.provenance==="professional") throw new Error("professional_provenance_requires_trusted_adapter");
+  if(candidate.kind==="professional_information") throw new Error("professional_provenance_requires_trusted_adapter");
   const version=requiredText(policyVersion,"memory_policy_version_required",64);
   return withIdentityTransaction(verifiedIdentity.provider,verifiedIdentity.subject,async db=>{
     const consents=await getCurrentConsents(db,["memory_storage"]);
