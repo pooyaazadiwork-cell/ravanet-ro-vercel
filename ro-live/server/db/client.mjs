@@ -3,21 +3,23 @@
  * End-user identity is resolved from verified server-side provider claims.
  */
 import pg from "pg";
+import { getDatabaseConfig } from "../config/database.mjs";
 
 let pool;
 export function getPool() {
   if (!pool) {
-    const connectionString = process.env.DATABASE_RUNTIME_URL;
-    if (!connectionString) throw new Error("DATABASE_RUNTIME_URL is not configured");
+    const config = getDatabaseConfig(process.env, "runtime");
     pool = new pg.Pool({
-      connectionString,
-      max: Math.min(20, Math.max(2, Number(process.env.DB_POOL_MAX || 5))),
-      idleTimeoutMillis: 10000,
-      connectionTimeoutMillis: 5000,
-      statement_timeout: 10000,
-      application_name: "ravanet-api"
+      connectionString: config.connectionString,
+      ssl: config.ssl,
+      max: config.poolMax,
+      idleTimeoutMillis: config.idleTimeoutMillis,
+      connectionTimeoutMillis: config.connectionTimeoutMillis,
+      statement_timeout: config.statementTimeoutMillis,
+      application_name: config.applicationName
     });
     pool.on("error", (error) => {
+      // Do not log connection strings, query values or user data.
       console.error("[ro-db] idle client error", { name: error?.name || "Error" });
     });
   }
