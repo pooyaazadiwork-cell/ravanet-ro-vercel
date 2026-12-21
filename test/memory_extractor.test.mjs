@@ -40,6 +40,15 @@ test("deduplicates normalized candidates and rejects secret-like content",()=>{
   assert.equal(parseMemoryExtraction(raw,messages).length,1);
 });
 
+test("filters sensitive details even when the model proposes them",()=>{
+  const raw=JSON.stringify({candidates:[
+    {kind:"user_reported_fact",content:"ایمیل من user@example.com است",sourceMessageId:sourceId,confidence:0.99},
+    {kind:"user_reported_fact",content:"آدرس من خیابان آزادی پلاک ۱۲ است",sourceMessageId:sourceId,confidence:0.99},
+    {kind:"preference",content:"پاسخ کوتاه را ترجیح می‌دهم",sourceMessageId:sourceId,confidence:0.9}
+  ]});
+  assert.equal(parseMemoryExtraction(raw,messages).length,1);
+});
+
 test("rejects malformed JSON and unexpected top-level keys",()=>{
   assert.throws(()=>parseMemoryExtraction("not json",messages),/memory_extraction_json_invalid/);
   assert.throws(()=>parseMemoryExtraction('{"candidates":[],"extra":true}',messages),/memory_extraction_schema_invalid/);
