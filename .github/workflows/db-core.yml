@@ -1,9 +1,9 @@
 name: Ravanet PostgreSQL Core
 on:
   pull_request:
-    branches: [main, ro-product-hardening-1.9]
+    branches: [main, ro-product-hardening-1.9, ro-data-core-2.0]
   push:
-    branches: [ro-data-core-2.0]
+    branches: [ro-data-core-2.0, ro-platform-foundation-2.1]
   workflow_dispatch:
 
 jobs:
@@ -32,7 +32,7 @@ jobs:
       - run: npm test
       - name: Check database module syntax
         run: |
-          node --check ro-live/server/db/client.mjs
+          node --check ro-live/server/config/database.mjs\n          node --check ro-live/server/db/client.mjs
           node --check ro-live/server/db/consent_repository.mjs
           node --check db/repository.mjs
           node --check db/crypto.mjs
