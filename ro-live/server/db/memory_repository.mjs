@@ -109,7 +109,7 @@ export async function reviewMemoryItem({verifiedIdentity,memoryId,decision}) {
        WHERE id=$1 AND user_id=ro.current_user_id() AND status='active'
        RETURNING id,kind,content_ciphertext,encryption_key_version,provenance,review_status,
          sensitivity,confidence,user_confirmed,source_channel,created_at,updated_at,expires_at`,
-      [memoryId,verifiedIdentity.subject,decision==="confirm"?"confirmed":"rejected"]
+      [memoryId,decision==="confirm"?"confirmed":"rejected"]
     );
     if(!rows.length) throw new Error("memory_not_found");
     return mapMemory(rows[0]);
@@ -127,13 +127,13 @@ export async function updateMemoryItem({verifiedIdentity,memoryId,content,kind})
     if(consents.memory_storage!==true) throw new Error("memory_storage_consent_required");
     const encrypted=encryptSensitiveText(safeContent);
     const {rows}=await db.query(
-      `UPDATE ro.memory_items SET kind=$3,content_ciphertext=$4,encryption_key_version=$5,
+      `UPDATE ro.memory_items SET kind=$2,content_ciphertext=$3,encryption_key_version=$4,
         provenance='user_reported',review_status='confirmed',sensitivity='normal',
         user_confirmed=TRUE,confirmed_at=now(),rejected_at=NULL,last_reviewed_at=now(),updated_at=now()
        WHERE id=$1 AND user_id=ro.current_user_id() AND status='active'
        RETURNING id,kind,content_ciphertext,encryption_key_version,provenance,review_status,
          sensitivity,confidence,user_confirmed,source_channel,created_at,updated_at,expires_at`,
-      [memoryId,verifiedIdentity.subject,kind,encrypted.ciphertext,encrypted.keyVersion]
+      [memoryId,kind,encrypted.ciphertext,encrypted.keyVersion]
     );
     if(!rows.length) throw new Error("memory_not_found");
     return mapMemory(rows[0]);
