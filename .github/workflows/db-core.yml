@@ -33,6 +33,8 @@ jobs:
       - name: Check database module syntax
         run: |
           node --check ro-live/server/config/database.mjs
+          node --check ro-live/server/llm/client.mjs
+          node --check api/chat-v2.js
           node --check ro-live/server/db/client.mjs
           node --check ro-live/server/db/consent_repository.mjs
           node --check db/repository.mjs
