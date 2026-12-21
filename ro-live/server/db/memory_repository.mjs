@@ -56,6 +56,13 @@ export async function createMemoryCandidate({verifiedIdentity,input,policyVersio
   return withIdentityTransaction(verifiedIdentity.provider,verifiedIdentity.subject,async db=>{
     const consents=await getCurrentConsents(db,["memory_storage"]);
     if(consents.memory_storage!==true) throw new Error("memory_storage_consent_required");
+    if(candidate.sourceMessageId){
+      const source=await db.query(
+        "SELECT id FROM ro.messages WHERE id=$1 AND user_id=ro.current_user_id() AND deleted_at IS NULL",
+        [candidate.sourceMessageId]
+      );
+      if(!source.rowCount) throw new Error("memory_source_not_found");
+    }
     const encrypted=encryptSensitiveText(candidate.content);
     const {rows}=await db.query(
       `INSERT INTO ro.memory_items(
