@@ -63,6 +63,7 @@ test("conversation context query is bounded and memory consent gated", async () 
   assert.ok(repository.includes("consents.memory_storage === true"));
   assert.ok(repository.includes("ORDER BY created_at DESC LIMIT $2"));
   assert.ok(repository.includes("ORDER BY user_confirmed DESC, updated_at DESC LIMIT $4"));
+  assert.ok(repository.includes("review_status='confirmed' AND sensitivity='normal'"));
   assert.ok(repository.includes("withIdentityTransaction"));
 });
 
