@@ -88,8 +88,8 @@ test("memory governance requires provenance and explicit review before retrieval
 
 test("growth engine is private, encrypted and requires a dedicated consent purpose", () => {
   assert.match(migration5, /growth_tracking/);
-  assert.match(migration5, /CREATE TABLE ro\\.growth_goals/);
-  assert.match(migration5, /CREATE TABLE ro\\.growth_checkins/);
+  assert.ok(migration5.includes("CREATE TABLE ro.growth_goals"));
+  assert.ok(migration5.includes("CREATE TABLE ro.growth_checkins"));
   assert.match(migration5, /ENABLE ROW LEVEL SECURITY/);
   assert.match(migration5, /FORCE ROW LEVEL SECURITY/);
   assert.match(migration5, /title_ciphertext BYTEA/);
