@@ -42,7 +42,7 @@ export default async function handler(req,res){
     const body=parseBody(req);
     if(!body || typeof body!=="object" || Array.isArray(body)) return json(res,400,{error:"invalid_body"});
     if(body.explicitRequest!==true) return json(res,400,{error:"explicit_user_request_required"});
-    if(typeof body.conversationId!=="string") return json(res,400,{error:"conversation_id_required"});
+    if(typeof body.conversationId!=="string" || !identity.conversationId || body.conversationId!==identity.conversationId) return json(res,400,{error:"signed_conversation_id_required"});
 
     const messages=await getMemoryExtractionContext({
       verifiedIdentity:identity,conversationId:body.conversationId,limit:24
