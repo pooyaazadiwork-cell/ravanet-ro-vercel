@@ -66,8 +66,7 @@ export async function listGrowthGoals({verifiedIdentity,includeArchived=false,li
   validateIdentity(verifiedIdentity);
   const n=Number(limit), safeLimit=Number.isInteger(n)?Math.max(1,Math.min(50,n)):30;
   return withIdentityTransaction(verifiedIdentity.provider,verifiedIdentity.subject,async db=>{
-    const consents=await getCurrentConsents(db,["growth_tracking"]);
-    validateGrowthConsent(consents);
+    // Listing remains available after consent revocation for user data control.
     const {rows}=await db.query(
       `SELECT * FROM ro.growth_goals WHERE user_id=ro.current_user_id()
        AND ($1::boolean OR status <> 'archived')
@@ -150,8 +149,7 @@ export async function listGrowthCheckins({verifiedIdentity,goalId=null,limit=30}
   if(goalId!==null && !UUID.test(goalId)) throw new Error("invalid_growth_goal_id");
   const n=Number(limit),safeLimit=Number.isInteger(n)?Math.max(1,Math.min(50,n)):30;
   return withIdentityTransaction(verifiedIdentity.provider,verifiedIdentity.subject,async db=>{
-    const consents=await getCurrentConsents(db,["growth_tracking"]);
-    validateGrowthConsent(consents);
+    // Listing remains available after consent revocation for user data control.
     const {rows}=await db.query(
       `SELECT * FROM ro.growth_checkins WHERE user_id=ro.current_user_id() AND ($1::uuid IS NULL OR goal_id=$1)
        ORDER BY created_at DESC LIMIT $2`,
