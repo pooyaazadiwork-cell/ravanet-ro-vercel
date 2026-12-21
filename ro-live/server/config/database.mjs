@@ -6,11 +6,14 @@
  * repositories or business logic.
  */
 const TARGETS = new Set(["liara", "local", "managed", "custom"]);
-const SSL_MODES = new Set(["require", "verify-full", "disable"]);
+const SSL_MODES = new Set(["require", "disable"]);
 
-function positiveInt(value, fallback, max) {
-  const parsed = Number(value ?? fallback);
-  if (!Number.isInteger(parsed) || parsed < 1 || parsed > max) return fallback;
+function boundedInt(value, name, fallback, max) {
+  if (value === undefined || value === null || value === "") return fallback;
+  const parsed = Number(value);
+  if (!Number.isInteger(parsed) || parsed < 1 || parsed > max) {
+    throw new Error(`${name} must be an integer between 1 and ${max}`);
+  }
   return parsed;
 }
 
@@ -55,10 +58,10 @@ export function getDatabaseConfig(env = process.env, purpose = "runtime") {
     purpose,
     connectionString,
     ssl: resolveSsl(env),
-    poolMax: positiveInt(env.DB_POOL_MAX, 5, 20),
-    idleTimeoutMillis: positiveInt(env.DB_IDLE_TIMEOUT_MS, 10000, 120000),
-    connectionTimeoutMillis: positiveInt(env.DB_CONNECTION_TIMEOUT_MS, 5000, 60000),
-    statementTimeoutMillis: positiveInt(env.DB_STATEMENT_TIMEOUT_MS, 10000, 120000),
+    poolMax: boundedInt(env.DB_POOL_MAX, "DB_POOL_MAX", 5, 20),
+    idleTimeoutMillis: boundedInt(env.DB_IDLE_TIMEOUT_MS, "DB_IDLE_TIMEOUT_MS", 10000, 120000),
+    connectionTimeoutMillis: boundedInt(env.DB_CONNECTION_TIMEOUT_MS, "DB_CONNECTION_TIMEOUT_MS", 5000, 60000),
+    statementTimeoutMillis: boundedInt(env.DB_STATEMENT_TIMEOUT_MS, "DB_STATEMENT_TIMEOUT_MS", 10000, 120000),
     applicationName: "ravanet-api"
   });
 }
