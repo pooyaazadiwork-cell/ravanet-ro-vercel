@@ -2,16 +2,15 @@ import { createHash } from "node:crypto";
 import { readdir, readFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { getDatabaseConfig } from "../ro-live/server/config/database.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const migrationsDir = join(root, "db", "migrations");
-const connectionString = process.env.DATABASE_URL;
-if (!connectionString) {
-  console.error("DATABASE_URL is required; no migration was run.");
-  process.exit(1);
-}
-if (!/^postgres(?:ql)?:\/\//i.test(connectionString)) {
-  console.error("DATABASE_URL must be a PostgreSQL connection string.");
+let config;
+try {
+  config = getDatabaseConfig(process.env, "migration");
+} catch (error) {
+  console.error("Database configuration error:", error.message);
   process.exit(1);
 }
 const pg = await import("pg").catch(() => null);
@@ -20,9 +19,10 @@ if (!pg?.Client) {
   process.exit(1);
 }
 const client = new pg.Client({
-  connectionString,
-  ssl: process.env.PGSSL === "disable" ? false : (process.env.PGSSL === "require" ? { rejectUnauthorized: true } : undefined),
-  connectionTimeoutMillis: 10000,
+  connectionString: config.connectionString,
+  ssl: config.ssl,
+  application_name: "ravanet-migrator",
+  connectionTimeoutMillis: config.connectionTimeoutMillis,
   statement_timeout: 30000
 });
 const sha256 = (s) => createHash("sha256").update(s).digest("hex");
@@ -53,7 +53,8 @@ try {
   }
   console.log("Database migrations complete.");
 } catch (error) {
-  console.error("Database migration failed:", error.message);
+  // Avoid logging the full driver error because it may contain infrastructure details.
+  console.error("Database migration failed:", error?.message || "unknown_error");
   process.exitCode = 1;
 } finally {
   await client.end().catch(() => {});

@@ -94,7 +94,10 @@ await fetch(process.env.RAVANET_CHAT_API_URL, {
 ## Required server environment
 
 - `RO_INTERNAL_AUTH_SECRET`: random secret of at least 32 bytes, shared only between trusted channel adapters and the Ravanet API.
+- `DATABASE_TARGET=liara`: initial PostgreSQL hosting target (descriptive; no provider-specific driver dependency).
+- `DATABASE_SSL_MODE=require`: encrypted TLS connection with certificate validation.
 - `DATABASE_RUNTIME_URL`: restricted `ro_runtime` connection string; never the migration owner URL.
+- `DB_POOL_MAX`, `DB_IDLE_TIMEOUT_MS`, `DB_CONNECTION_TIMEOUT_MS`, `DB_STATEMENT_TIMEOUT_MS`: centrally validated database pool/timeouts.
 - `RO_DATA_ENCRYPTION_KEYS`, `RO_DATA_ENCRYPTION_ACTIVE_VERSION`: server-only encryption keyring.
 - Existing `RO_LLM_API_KEY`, `RO_LLM_BASE_URL`, `RO_LLM_MODEL`: unchanged current model configuration.
 
