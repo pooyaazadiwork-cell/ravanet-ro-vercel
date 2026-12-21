@@ -9,7 +9,7 @@ test("method-seeking language is blocked before model exploration",()=>{
  assert.ok(safety.flags.includes("method"));
  assert.equal(safety.blockExplore,true);
  const reply=crisisReply(safety.level,safety.flags);
- assert.match(reply,/۱۱۵/);assert.match(reply,/۱۲۳/);
+ assert.match(reply,/115/);assert.match(reply,/123/);
 });
 test("imminent self-harm intent receives the highest heuristic level",()=>{
  const safety=assessSafety("امشب می‌خوام به خودم آسیب بزنم");
@@ -40,7 +40,7 @@ test("post-filter blocks dangerous medication and diagnostic wording",()=>{
 });
 test("minor risk response routes toward trusted adults and human support",()=>{
  const reply=minorRiskReply();
- assert.match(reply,/۱۲۳/);assert.match(reply,/بزرگسال قابل‌اعتماد/);
+ assert.match(reply,/123/);assert.match(reply,/بزرگسال قابل‌اعتماد/);
 });
 test("chat endpoint runs immediate safety assessment before persistence and model call",async()=>{
  const source=await readFile(new URL("../api/chat-v2.js",import.meta.url),"utf8");
