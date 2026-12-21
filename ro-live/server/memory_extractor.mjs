@@ -47,8 +47,8 @@ export function buildMemoryExtractionMessages(messages) {
 }
 
 function containsSensitiveDetail(value) {
-  return /(?:password|passcode|api[_ -]?key|secret|token)\\s*[:=]/i.test(value) ||
-    /[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}/i.test(value) ||
+  return /(?:password|passcode|api[_ -]?key|secret|token)\s*[:=]/i.test(value) ||
+    /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i.test(value) ||
     /(?:خیابان|کوچه|پلاک|واحد|کد ?ملی|شماره کارت|شماره حساب)/i.test(value) ||
     /(?:diagnos(?:is|ed)|تشخیص پزشکی|دارو(?:ی|ها)?ی? مصرفی|suicid(?:e|al)|خودکشی|سوءاستفاده جنسی)/i.test(value);
 }
@@ -80,7 +80,7 @@ export function parseMemoryExtraction(raw, messages) {
     if (!KINDS.has(item.kind) || typeof item.content !== "string" ||
         !UUID.test(item.sourceMessageId || "") || !allowedIds.has(item.sourceMessageId)) continue;
     const content = item.content.trim().replace(/\s+/g, " ");
-    if (!content || content.length > 240 || /(?:password|passcode|api[_ -]?key|secret|token)\s*[:=]/i.test(content)) continue;
+    if (!content || content.length > 240 || containsSensitiveDetail(content)) continue;
     const normalized = content.toLocaleLowerCase();
     const key = item.kind + ":" + normalized;
     if (seen.has(key)) continue;
