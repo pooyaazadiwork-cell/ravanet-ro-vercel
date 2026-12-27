@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { analyzeRoTurn, buildRoReasoningDirective, buildSecondBrainContext } from "./clinical_reasoning.mjs";
 import { assessSafety } from "./safety_lib.mjs";
+import { retrieve, formatContext, ragStats } from "./rag/retrieve.mjs";
 
 test("Ro gives direct guidance when the user explicitly asks", () => {
   assert.equal(analyzeRoTurn("به نظرت با مدیرم چیکار کنم؟").intent, "advise");
@@ -47,4 +48,30 @@ test("a denial does not hide a separate threat clause", () => {
 test("explicit self-harm denial is not classified as ideation", () => {
   assert.equal(assessSafety("من قصد خودکشی ندارم").level, 0);
   assert.equal(assessSafety("نمی‌خوام به خودم آسیب بزنم").level, 0);
+});
+
+test("RAG loads the expanded evidence knowledge pack", () => {
+  const stats = ragStats();
+  assert.ok(stats.chunks >= 100, `expected >=100 chunks, got ${stats.chunks}`);
+  assert.ok(stats.kinds.includes("clinical"));
+  assert.ok(stats.kinds.includes("safety"));
+  assert.ok(stats.kinds.includes("skills"));
+});
+test("RAG retrieves practical CBT knowledge for a thought interpretation", () => {
+  const hits = retrieve("همکارم جوابم رو نداد و فکر می‌کنم ازم بدش میاد", 5);
+  assert.ok(hits.length > 0);
+  assert.ok(hits.some((h) => /واقعیت|فکر|چرخه/.test(h.title)));
+});
+test("RAG retrieves worry skills when the user asks for a practical strategy", () => {
+  const hits = retrieve("برای نگرانی و فکر زیاد چه راهکاری دارم؟", 5);
+  assert.ok(hits.some((h) => h.kind === "skills"));
+});
+test("RAG safety content is retrieved for self-harm language", () => {
+  const hits = retrieve("فکر خودکشی دارم و احساس خطر می‌کنم", 5);
+  assert.ok(hits.some((h) => h.kind === "safety"));
+  assert.ok(hits.every((h) => h.kind !== "clinical"));
+});
+test("RAG context budget carries more than a tiny fragment", () => {
+  const hits = retrieve("اضطراب و نگرانی و خواب", 5);
+  assert.ok(formatContext(hits).length > 1100);
 });
