@@ -16,3 +16,4 @@ jobs:
         with:
           node-version: 20
       - run: node --test ro-live/server/brain.test.mjs
+      - run: node ro-live/server/rag/evaluate.mjs
