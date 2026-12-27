@@ -98,7 +98,7 @@ function buildMessages(history, userText, userId, form, person) {
       role: m.role === "ro" ? "assistant" : m.role,
       content: String(m.content || m.text || ""),
     }));
-  const ragHits = retrieve(userText, 4);
+  const ragHits = retrieve(userText, 5);
   const extras = [
     formatPersonContext(person, form),
     formatMemoryForPrompt(userId),
