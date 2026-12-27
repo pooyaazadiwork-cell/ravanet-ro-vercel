@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { analyzeRoTurn, buildRoReasoningDirective, buildSecondBrainContext } from "./clinical_reasoning.mjs";
 import { assessSafety } from "./safety_lib.mjs";
-import { retrieve, formatContext, ragStats } from "./rag/retrieve.mjs";
+import { retrieve, formatContext, ragStats, reciprocalRankFusion } from "./rag/retrieve.mjs";
 
 test("Ro gives direct guidance when the user explicitly asks", () => {
   assert.equal(analyzeRoTurn("به نظرت با مدیرم چیکار کنم؟").intent, "advise");
@@ -105,4 +105,12 @@ test("RAG context includes source attribution and limits", () => {
   const context = formatContext(hits);
   assert.match(context, /منابع:/);
   assert.match(context, /محدودیت:/);
+});
+
+test("RRF combines lexical and semantic rankings without comparing raw scores", () => {
+  const a = { id: "cbt_cycle_map", kind: "clinical", title: "A" };
+  const b = { id: "cbt_fact_story", kind: "clinical", title: "B" };
+  const fused = reciprocalRankFusion([[{chunk:a,score:99},{chunk:b,score:2}],[{chunk:b,score:0.99},{chunk:a,score:0.2}]]);
+  assert.equal(fused[0].chunk.id, "cbt_cycle_map");
+  assert.ok(fused.some((row) => row.chunk.id === "cbt_fact_story"));
 });
