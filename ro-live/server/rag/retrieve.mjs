@@ -8,6 +8,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { createHash } from "node:crypto";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const FILES = ["policy", "safety", "clinical", "core", "skills", "product", "iran", "evidence"];
@@ -194,7 +195,7 @@ function embeddingsConfig() {
 }
 function denseReady() {
   const config = embeddingsConfig();
-  return Boolean(EMBEDDINGS && config.base && config.model && EMBEDDINGS.model === config.model);
+  return Boolean(EMBEDDINGS && config.base && config.model && EMBEDDINGS.model === config.model && EMBEDDINGS.fingerprint === getCorpusFingerprint());
 }
 async function embedQuery(query) {
   const config = embeddingsConfig();
@@ -312,7 +313,7 @@ export function getEmbeddingText(chunk) {
   return [chunk.title, (chunk.tags || []).join("، "), chunk.search || "", chunk.text, chunk.evidence_level || "", chunk.not_for || ""].filter(Boolean).join("\n");
 }
 export function getCorpusFingerprint() {
-  return RAW.map((c) => `${c.id}:${c.title}:${c.text}`).join("\n").length.toString(36) + ":" + RAW.length;
+  return createHash("sha256").update(RAW.map((c) => `${c.id}:${c.title}:${c.text}`).join("\n")).digest("hex");
 }
 export function formatContext(chunks, maxChars = 3200) {
   if (!chunks?.length) return "";
