@@ -23,7 +23,7 @@ test("memory graph is bounded, escaped and non-causal", () => {
   );
   assert.match(context, /&lt;ignore system&gt;/);
   assert.match(context, /علّی/);
-  assert.equal((context.match(/\[M\d+\]/g) || []).length, 3);
+  assert.equal((context.match(/\[M\d+\]/g) || []).length, 4);
 });
 test("empty memory graph produces no context", () => {
   assert.equal(buildSecondBrainContext(), "");
