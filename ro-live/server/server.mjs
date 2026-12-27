@@ -6,7 +6,7 @@ import http from "node:http";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { retrieve, formatContext, ragStats } from "./rag/retrieve.mjs";
+import { retrieveHybrid, formatContext, ragStats } from "./rag/retrieve.mjs";
 import { assessSafety, crisisReply, postFilter, boundaryReply } from "./safety_lib.mjs";
 import { logSafetyEvent, safetyLogStats } from "./safety_log.mjs";
 import { emptyFormulation, updateFormulation, buildHandoff } from "./handoff.mjs";
@@ -90,7 +90,7 @@ function readJson(req) {
   });
 }
 
-function buildMessages(history, userText, userId, form, person) {
+async function buildMessages(history, userText, userId, form, person) {
   const messages = (history || [])
     .filter((m) => m && (m.role === "user" || m.role === "assistant" || m.role === "ro"))
     .slice(-16)
@@ -98,7 +98,7 @@ function buildMessages(history, userText, userId, form, person) {
       role: m.role === "ro" ? "assistant" : m.role,
       content: String(m.content || m.text || ""),
     }));
-  const ragHits = retrieve(userText, 4);
+  const ragHits = await retrieveHybrid(userText, 5);
   const extras = [
     formatPersonContext(person, form),
     formatMemoryForPrompt(userId),
@@ -258,7 +258,7 @@ const server = http.createServer(async (req, res) => {
         return res.end(JSON.stringify({ reply, mode: "crisis", safety: pre.level, source: "safety" }));
       }
 
-      const { messages, ragIds, ragHits } = buildMessages(history, userText, userId, form, person);
+      const { messages, ragIds, ragHits } = await buildMessages(history, userText, userId, form, person);
       if (userText.length > 24) upsertMemory(userId, { theme: userText.slice(0, 80) });
 
       try {

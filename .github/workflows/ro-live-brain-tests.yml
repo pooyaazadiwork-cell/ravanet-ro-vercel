@@ -1,0 +1,22 @@
+name: Ro live brain tests
+on:
+  push:
+    branches:
+      - feat/ro-live-journey-brain-test
+  pull_request:
+    branches:
+      - main
+      - feat/ro-live-journey-brain-test
+jobs:
+  brain-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: node --test ro-live/server/brain.test.mjs
+      - run: node ro-live/server/rag/evaluate.mjs
+      - run: node --check ro-live/server/rag/retrieve.mjs
+      - run: node --check ro-live/server/rag/build_embeddings.mjs
+      - run: node --check ro-live/server/server.mjs

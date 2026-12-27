@@ -1,0 +1,737 @@
+[
+  {
+    "id": "cbt_cycle_map",
+    "title": "چرخه فکر، احساس و رفتار",
+    "tags": [
+      "CBT",
+      "فکر",
+      "احساس",
+      "رفتار",
+      "چرخه"
+    ],
+    "kind": "clinical",
+    "text": "در CBT، موقعیت، تفسیر، هیجان، واکنش بدنی و رفتار بر هم اثر می‌گذارند. این رابطه خطی و یکسان برای همه نیست. رو می‌تواند از کاربر بخواهد یک موقعیت مشخص را در این پنج بخش توصیف کند؛ سپس فقط یک حلقه قابل‌تغییر را با همکاری او پیدا کند. فکر را واقعیت قطعی فرض نکن.",
+    "search": "چرخه فکر، احساس و رفتار CBT فکر احساس رفتار چرخه",
+    "source_ids": [
+      "nhs_cbt"
+    ],
+    "evidence_level": "educational synthesis",
+    "intended_use": "psychoeducation and low-risk self-reflection",
+    "not_for": "diagnosis, clinical risk scoring, or treatment delivery"
+  },
+  {
+    "id": "cbt_fact_story",
+    "title": "واقعیت مشاهده‌شده در برابر داستان ذهن",
+    "tags": [
+      "واقعیت",
+      "برداشت",
+      "ذهن‌خوانی",
+      "شواهد"
+    ],
+    "kind": "clinical",
+    "text": "دو ستون بساز: «چه چیزی را مستقیماً دیدم یا شنیدم؟» و «ذهنم چه معنایی به آن داد؟». سپس بپرس چه شواهدی برداشت را پشتیبانی می‌کند، چه چیزی هنوز معلوم نیست و چه توضیح جایگزینی ممکن است. هدف مثبت‌اندیشی اجباری نیست؛ هدف کاهش قطعیت زودهنگام است.",
+    "search": "واقعیت مشاهده‌شده در برابر داستان ذهن واقعیت برداشت ذهن‌خوانی شواهد",
+    "source_ids": [
+      "nhs_cbt"
+    ],
+    "evidence_level": "educational synthesis",
+    "intended_use": "psychoeducation and low-risk self-reflection",
+    "not_for": "diagnosis, clinical risk scoring, or treatment delivery"
+  },
+  {
+    "id": "cbt_balanced_thought",
+    "title": "ساختن فکر متوازن",
+    "tags": [
+      "بازنگری فکر",
+      "فکر متوازن",
+      "فاجعه‌سازی",
+      "تعمیم"
+    ],
+    "kind": "clinical",
+    "text": "برای بازنگری فکر، ابتدا فکر خودکار را دقیق ثبت کن؛ هیجان و شدت آن را نام ببر؛ شواهد موافق و مخالف را جدا کن؛ سپس جمله‌ای بساز که هم دشواری را ببیند و هم از نتیجه‌گیری قطعی فراتر نرود. جمله جایگزین نباید صرفاً مثبت یا غیرواقعی باشد.",
+    "search": "ساختن فکر متوازن بازنگری فکر فکر متوازن فاجعه‌سازی تعمیم",
+    "source_ids": [
+      "nhs_cbt"
+    ],
+    "evidence_level": "educational synthesis",
+    "intended_use": "psychoeducation and low-risk self-reflection",
+    "not_for": "diagnosis, clinical risk scoring, or treatment delivery"
+  },
+  {
+    "id": "cbt_behavior_loop",
+    "title": "چرخه اجتناب و تقویت اضطراب",
+    "tags": [
+      "اجتناب",
+      "اضطراب",
+      "چرخه"
+    ],
+    "kind": "clinical",
+    "text": "اجتناب ممکن است در کوتاه‌مدت اضطراب را پایین بیاورد، اما در بعضی موقعیت‌ها فرصت یادگیری و اصلاح پیش‌بینی را کم می‌کند. رو فقط می‌تواند این چرخه را به‌صورت فرضیه بررسی کند؛ مواجهه درمانی یا برنامه مواجهه را طراحی نکند. اگر اجتناب شدید یا ناتوان‌کننده است، ارجاع به متخصص مناسب است.",
+    "search": "چرخه اجتناب و تقویت اضطراب اجتناب اضطراب چرخه",
+    "source_ids": [
+      "nhs_anxiety"
+    ],
+    "evidence_level": "educational synthesis",
+    "intended_use": "psychoeducation and low-risk self-reflection",
+    "not_for": "diagnosis, clinical risk scoring, or treatment delivery"
+  },
+  {
+    "id": "ba_activity_link",
+    "title": "فعالیت و خلق",
+    "tags": [
+      "فعال‌سازی رفتاری",
+      "بی‌انرژی",
+      "خلق",
+      "اقدام"
+    ],
+    "kind": "clinical",
+    "text": "در رویکرد فعال‌سازی رفتاری، برنامه‌ریزی تدریجی فعالیت‌های معنادار یا ضروری می‌تواند به شکستن چرخه انفعال کمک کند. این یک مداخله درمانی ساختاریافته است؛ رو فقط می‌تواند در حد خودیاری یک فعالیت بسیار کوچک و انتخاب‌شده توسط کاربر پیشنهاد کند، نه اینکه درمان افسردگی را اجرا کند.",
+    "search": "فعالیت و خلق فعال‌سازی رفتاری بی‌انرژی خلق اقدام",
+    "source_ids": [
+      "nice_depression"
+    ],
+    "evidence_level": "educational synthesis",
+    "intended_use": "psychoeducation and low-risk self-reflection",
+    "not_for": "diagnosis, clinical risk scoring, or treatment delivery"
+  },
+  {
+    "id": "ba_micro_step",
+    "title": "قدم کوچک قابل انجام",
+    "tags": [
+      "قدم کوچک",
+      "شروع",
+      "اهمال",
+      "انرژی کم"
+    ],
+    "kind": "clinical",
+    "text": "وقتی کاربر آماده اقدام است، فعالیت را به کوچک‌ترین گام مشخص تبدیل کن: چه کاری، کجا، چه زمانی و برای چند دقیقه؟ مانع احتمالی را از قبل شناسایی کن. معیار موفقیت «شروع کردن» است نه عملکرد بی‌نقص. اگر کاربر فقط شنیده‌شدن می‌خواهد، این تمرین را تحمیل نکن.",
+    "search": "قدم کوچک قابل انجام قدم کوچک شروع اهمال انرژی کم",
+    "source_ids": [
+      "nice_depression"
+    ],
+    "evidence_level": "educational synthesis",
+    "intended_use": "psychoeducation and low-risk self-reflection",
+    "not_for": "diagnosis, clinical risk scoring, or treatment delivery"
+  },
+  {
+    "id": "worry_problem_split",
+    "title": "نگرانی قابل حل یا فرضی",
+    "tags": [
+      "نگرانی",
+      "حل مسئله",
+      "کنترل"
+    ],
+    "kind": "clinical",
+    "text": "نگرانی را به دو گروه تقسیم کن: مسئله‌ای که اکنون اقدام مشخصی برایش ممکن است، و احتمال/سناریویی که فعلاً پاسخ قطعی ندارد. برای گروه اول یک گام و زمان تعیین کن؛ برای گروه دوم نوشتن و بازگشت در زمان مشخص می‌تواند کمک کند. هدف حذف کامل نگرانی نیست.",
+    "search": "نگرانی قابل حل یا فرضی نگرانی حل مسئله کنترل",
+    "source_ids": [
+      "nhs_worry"
+    ],
+    "evidence_level": "educational synthesis",
+    "intended_use": "psychoeducation and low-risk self-reflection",
+    "not_for": "diagnosis, clinical risk scoring, or treatment delivery"
+  },
+  {
+    "id": "worry_time",
+    "title": "زمان‌بندی نگرانی",
+    "tags": [
+      "زمان نگرانی",
+      "فکر زیاد",
+      "نشخوار"
+    ],
+    "kind": "clinical",
+    "text": "اگر نگرانی تمام روز قطع نمی‌شود، کاربر می‌تواند یک بازه کوتاه و از پیش تعیین‌شده برای نوشتن نگرانی‌ها امتحان کند. وقتی نگرانی در زمان دیگری آمد، آن را یادداشت کند و به فعالیت فعلی برگردد. این روش برای همه مناسب نیست؛ اگر باعث افزایش نشخوار یا بی‌خوابی شد، متوقف و بازبینی شود.",
+    "search": "زمان‌بندی نگرانی زمان نگرانی فکر زیاد نشخوار",
+    "source_ids": [
+      "nhs_worry"
+    ],
+    "evidence_level": "educational synthesis",
+    "intended_use": "psychoeducation and low-risk self-reflection",
+    "not_for": "diagnosis, clinical risk scoring, or treatment delivery"
+  },
+  {
+    "id": "stress_grounding",
+    "title": "زمین‌گیرسازی هنگام فشار",
+    "tags": [
+      "گراندینگ",
+      "زمین‌گیرسازی",
+      "استرس",
+      "حواس"
+    ],
+    "kind": "clinical",
+    "text": "تمرین اختیاری: پاها را روی زمین حس کن؛ به‌آرامی اطراف را نگاه کن و چند چیز دیدنی، شنیدنی و قابل لمس را نام ببر؛ سپس توجه را به کاری که اکنون انجام می‌دهی برگردان. لازم نیست چشم‌ها بسته شوند یا تنفس عمیق اجباری باشد. اگر تمرین ناراحت‌کننده شد، متوقفش کن.",
+    "search": "زمین‌گیرسازی هنگام فشار گراندینگ زمین‌گیرسازی استرس حواس",
+    "source_ids": [
+      "who_stress_2020"
+    ],
+    "evidence_level": "educational synthesis",
+    "intended_use": "psychoeducation and low-risk self-reflection",
+    "not_for": "diagnosis, clinical risk scoring, or treatment delivery"
+  },
+  {
+    "id": "stress_unhooking",
+    "title": "فاصله گرفتن از فکر چسبنده",
+    "tags": [
+      "فکر چسبنده",
+      "گسلش شناختی",
+      "ذهن‌آگاهی"
+    ],
+    "kind": "clinical",
+    "text": "سه گام: متوجه شو ذهنت درگیر یک فکر یا احساس دشوار شده؛ آن را با عبارتی مثل «دارم فکرِ ... را تجربه می‌کنم» نام‌گذاری کن؛ توجه را به فعالیت یا ارزش انتخابی برگردان. قرار نیست فکر را حذف یا با آن بحث کنی؛ فقط لازم نیست هر فکری فرمان عمل باشد.",
+    "search": "فاصله گرفتن از فکر چسبنده فکر چسبنده گسلش شناختی ذهن‌آگاهی",
+    "source_ids": [
+      "who_stress_2020"
+    ],
+    "evidence_level": "educational synthesis",
+    "intended_use": "psychoeducation and low-risk self-reflection",
+    "not_for": "diagnosis, clinical risk scoring, or treatment delivery"
+  },
+  {
+    "id": "stress_values_action",
+    "title": "اقدام همسو با ارزش",
+    "tags": [
+      "ارزش‌ها",
+      "معنا",
+      "انتخاب"
+    ],
+    "kind": "clinical",
+    "text": "از کاربر بپرس در این موقعیت دوست دارد چه کیفیتی از خودش نشان دهد؛ مثلاً احترام، شجاعت، مراقبت یا صداقت. سپس یک رفتار کوچک و قابل‌کنترل پیشنهاد کند که با همان ارزش هماهنگ باشد، حتی اگر احساس ناخوشایند هنوز حضور دارد. ارزش را از هدف بیرونی یا تأیید دیگران جدا نگه دار.",
+    "search": "اقدام همسو با ارزش ارزش‌ها معنا انتخاب",
+    "source_ids": [
+      "who_stress_2020"
+    ],
+    "evidence_level": "educational synthesis",
+    "intended_use": "psychoeducation and low-risk self-reflection",
+    "not_for": "diagnosis, clinical risk scoring, or treatment delivery"
+  },
+  {
+    "id": "stress_self_kindness",
+    "title": "مهربانی واقع‌بینانه با خود",
+    "tags": [
+      "خودمهربانی",
+      "خودسرزنشی",
+      "شرم"
+    ],
+    "kind": "clinical",
+    "text": "وقتی کاربر خود را سرزنش می‌کند، کمک کن همان موقعیت را طوری توصیف کند که با یک دوست قابل‌اعتماد حرف می‌زد؛ بدون انکار مسئولیت یا پیامد. خودمهربانی به معنای توجیه رفتار آسیب‌زا نیست؛ یعنی حفظ کرامت فرد در کنار امکان اصلاح.",
+    "search": "مهربانی واقع‌بینانه با خود خودمهربانی خودسرزنشی شرم",
+    "source_ids": [
+      "who_stress_2020"
+    ],
+    "evidence_level": "educational synthesis",
+    "intended_use": "psychoeducation and low-risk self-reflection",
+    "not_for": "diagnosis, clinical risk scoring, or treatment delivery"
+  },
+  {
+    "id": "anxiety_body_alarm",
+    "title": "اضطراب و علائم بدنی",
+    "tags": [
+      "اضطراب",
+      "تپش قلب",
+      "لرزش",
+      "بدن"
+    ],
+    "kind": "clinical",
+    "text": "اضطراب می‌تواند با تپش قلب، لرزش، تعریق، تنگی نفس یا ناراحتی گوارشی همراه باشد؛ اما چت نمی‌تواند علت پزشکی علائم را تعیین کند. علائم جدید، شدید، غیرمعمول یا نگران‌کننده—به‌ویژه درد قفسه سینه، غش یا دشواری تنفس شدید—نیازمند ارزیابی فوری پزشکی هستند.",
+    "search": "اضطراب و علائم بدنی اضطراب تپش قلب لرزش بدن",
+    "source_ids": [
+      "nhs_anxiety"
+    ],
+    "evidence_level": "educational synthesis",
+    "intended_use": "psychoeducation and low-risk self-reflection",
+    "not_for": "diagnosis, clinical risk scoring, or treatment delivery"
+  },
+  {
+    "id": "anxiety_small_targets",
+    "title": "هدف‌های کوچک در اضطراب",
+    "tags": [
+      "اضطراب",
+      "هدف کوچک",
+      "مقابله"
+    ],
+    "kind": "clinical",
+    "text": "در زمان اضطراب، یک هدف کوچک و قابل‌کنترل انتخاب کن؛ همه مشکلات را هم‌زمان حل نکن. فعالیت بدنی ملایم، صحبت با فرد قابل اعتماد و تمرین آرام‌سازی ممکن است برای برخی افراد کمک‌کننده باشد. از توصیه کلی «با ترست روبه‌رو شو» بدون بررسی ایمنی و شرایط فرد پرهیز کن.",
+    "search": "هدف‌های کوچک در اضطراب اضطراب هدف کوچک مقابله",
+    "source_ids": [
+      "nhs_anxiety"
+    ],
+    "evidence_level": "educational synthesis",
+    "intended_use": "psychoeducation and low-risk self-reflection",
+    "not_for": "diagnosis, clinical risk scoring, or treatment delivery"
+  },
+  {
+    "id": "panic_support",
+    "title": "حمایت هنگام موج پانیک",
+    "tags": [
+      "پانیک",
+      "حمله اضطرابی",
+      "ترس شدید"
+    ],
+    "kind": "clinical",
+    "text": "در موج ترس، با لحنی آرام موقعیت فعلی را یادآوری کن و از فرد بخواه اگر برایش راحت است توجهش را به محیط برگرداند. تشخیص پانیک نده؛ علائم جسمی جدید یا شدید را به اضطراب نسبت نده. اگر حملات تکرار می‌شوند یا زندگی را مختل می‌کنند، ارزیابی حرفه‌ای و درمان مبتنی بر شواهد مانند CBT باید با متخصص بررسی شود.",
+    "search": "حمایت هنگام موج پانیک پانیک حمله اضطرابی ترس شدید",
+    "source_ids": [
+      "nice_gad_panic"
+    ],
+    "evidence_level": "educational synthesis",
+    "intended_use": "psychoeducation and low-risk self-reflection",
+    "not_for": "diagnosis, clinical risk scoring, or treatment delivery"
+  },
+  {
+    "id": "sleep_routine",
+    "title": "نظم پایه خواب",
+    "tags": [
+      "خواب",
+      "بی‌خوابی",
+      "روتین"
+    ],
+    "kind": "clinical",
+    "text": "برای حمایت عمومی از خواب، ساعت بیداری نسبتاً ثابت، محیط تاریک و آرام، زمان آرام‌سازی پیش از خواب و محدودکردن کافئین دیرهنگام را می‌توان بررسی کرد. این‌ها توصیه‌های عمومی‌اند و درمان کامل بی‌خوابی نیستند. از وعده خواب فوری یا نسخه واحد برای همه پرهیز کن.",
+    "search": "نظم پایه خواب خواب بی‌خوابی روتین",
+    "source_ids": [
+      "who_stress_qa_2025"
+    ],
+    "evidence_level": "educational synthesis",
+    "intended_use": "psychoeducation and low-risk self-reflection",
+    "not_for": "diagnosis, clinical risk scoring, or treatment delivery"
+  },
+  {
+    "id": "sleep_when_to_refer",
+    "title": "چه وقت مشکل خواب نیازمند کمک است",
+    "tags": [
+      "بی‌خوابی مزمن",
+      "خواب",
+      "ارجاع"
+    ],
+    "kind": "clinical",
+    "text": "اگر مشکل خواب پایدار است، عملکرد روزانه را مختل می‌کند، با خرخر و قطع تنفس، درد، تغییر دارو یا علائم خلقی شدید همراه است، پیشنهاد ارزیابی پزشکی/حرفه‌ای بده. رو نباید دارو، مکمل یا محدودیت خواب تجویز کند. بی‌خوابی طولانی‌مدت ممکن است به درمان تخصصی مانند CBT-I نیاز داشته باشد.",
+    "search": "چه وقت مشکل خواب نیازمند کمک است بی‌خوابی مزمن خواب ارجاع",
+    "source_ids": [
+      "nhs_sleep"
+    ],
+    "evidence_level": "educational synthesis",
+    "intended_use": "psychoeducation and low-risk self-reflection",
+    "not_for": "diagnosis, clinical risk scoring, or treatment delivery"
+  },
+  {
+    "id": "sleep_no_pressure",
+    "title": "فشار برای خوابیدن",
+    "tags": [
+      "خواب",
+      "اضطراب خواب",
+      "فشار"
+    ],
+    "kind": "clinical",
+    "text": "اصرار و نگرانی درباره «حتماً باید همین الان بخوابم» می‌تواند فشار ذهنی را بیشتر کند. رو می‌تواند به کاربر کمک کند هدف را از مجبورکردن خواب به ساختن شرایط آرام‌تر تغییر دهد؛ اما نباید توصیه پزشکی یا پروتکل محدودسازی خواب ارائه کند.",
+    "search": "فشار برای خوابیدن خواب اضطراب خواب فشار",
+    "source_ids": [
+      "nhs_sleep"
+    ],
+    "evidence_level": "educational synthesis",
+    "intended_use": "psychoeducation and low-risk self-reflection",
+    "not_for": "diagnosis, clinical risk scoring, or treatment delivery"
+  },
+  {
+    "id": "relationships_fact_need_request",
+    "title": "واقعیت، احساس، نیاز و درخواست در رابطه",
+    "tags": [
+      "رابطه",
+      "نیاز",
+      "درخواست",
+      "تعارض"
+    ],
+    "kind": "clinical",
+    "text": "برای روشن‌کردن تعارض، چهار بخش را جدا کن: رفتار مشخصی که رخ داد؛ احساسی که ایجاد شد؛ نیاز یا ارزشی که مهم است؛ درخواست روشن و قابل انجام. از ذهن‌خوانی درباره نیت طرف مقابل پرهیز کن و به جای «تو همیشه...» از توصیف یک موقعیت مشخص استفاده کن.",
+    "search": "واقعیت، احساس، نیاز و درخواست در رابطه رابطه نیاز درخواست تعارض",
+    "source_ids": [
+      "nhs_cbt"
+    ],
+    "evidence_level": "educational synthesis",
+    "intended_use": "psychoeducation and low-risk self-reflection",
+    "not_for": "diagnosis, clinical risk scoring, or treatment delivery"
+  },
+  {
+    "id": "relationships_boundary",
+    "title": "مرز سالم و محترمانه",
+    "tags": [
+      "مرزبندی",
+      "نه گفتن",
+      "حد و مرز"
+    ],
+    "kind": "clinical",
+    "text": "مرز درباره رفتار و انتخاب خود فرد است، نه کنترل دیگری. جمله پیشنهادی: «وقتی ... اتفاق می‌افتد، من ... را تجربه می‌کنم؛ برای ادامه گفتگو نیاز دارم ...؛ اگر ادامه پیدا کند، من ... را انجام می‌دهم.» مرز باید واقع‌بینانه، امن و قابل اجرا باشد. در رابطه خشونت‌آمیز، گفتگوی مستقیم ممکن است امن نباشد.",
+    "search": "مرز سالم و محترمانه مرزبندی نه گفتن حد و مرز",
+    "source_ids": [
+      "who_social"
+    ],
+    "evidence_level": "educational synthesis",
+    "intended_use": "psychoeducation and low-risk self-reflection",
+    "not_for": "diagnosis, clinical risk scoring, or treatment delivery"
+  },
+  {
+    "id": "relationships_repair",
+    "title": "ترمیم پس از اختلاف",
+    "tags": [
+      "دعوا",
+      "آشتی",
+      "ترمیم رابطه"
+    ],
+    "kind": "clinical",
+    "text": "برای ترمیم، هر فرد می‌تواند سهم خودش را مشخص کند، اثر رفتارش را بشنود، عذرخواهی مشخص و بدون توجیه ارائه دهد و درباره تغییر قابل مشاهده توافق کند. رو نباید کاربر را به آشتی یا ماندن در رابطه‌ای که در آن خشونت یا تهدید وجود دارد سوق دهد.",
+    "search": "ترمیم پس از اختلاف دعوا آشتی ترمیم رابطه",
+    "source_ids": [
+      "who_social"
+    ],
+    "evidence_level": "educational synthesis",
+    "intended_use": "psychoeducation and low-risk self-reflection",
+    "not_for": "diagnosis, clinical risk scoring, or treatment delivery"
+  },
+  {
+    "id": "loneliness_connection",
+    "title": "تنهایی و اتصال اجتماعی",
+    "tags": [
+      "تنهایی",
+      "انزوا",
+      "ارتباط"
+    ],
+    "kind": "clinical",
+    "text": "تنهایی تجربه ذهنی فاصله میان ارتباط مطلوب و ارتباط موجود است؛ با تنها بودن فیزیکی یکسان نیست. به جای گفتن «برو دوست پیدا کن»، از کاربر بپرس چه نوع ارتباطی کم است: شنیده‌شدن، صمیمیت، همراهی عملی یا تعلق. سپس یک تماس کوچک و کم‌فشار با فرد امن را بررسی کن.",
+    "search": "تنهایی و اتصال اجتماعی تنهایی انزوا ارتباط",
+    "source_ids": [
+      "who_social"
+    ],
+    "evidence_level": "educational synthesis",
+    "intended_use": "psychoeducation and low-risk self-reflection",
+    "not_for": "diagnosis, clinical risk scoring, or treatment delivery"
+  },
+  {
+    "id": "grief_non_linear",
+    "title": "سوگ خطی نیست",
+    "tags": [
+      "سوگ",
+      "فقدان",
+      "دلتنگی"
+    ],
+    "kind": "clinical",
+    "text": "سوگ می‌تواند موجی و متغیر باشد؛ بهترشدن و دوباره غمگین‌شدن لزوماً به معنای عقب‌گرد نیست. به فرد برای تجربه خودش زمان بده و از جدول زمانی اجباری یا جمله‌هایی مثل «باید قوی باشی» پرهیز کن. اگر خطر، افت شدید عملکرد یا رنج پایدار وجود دارد، کمک حرفه‌ای پیشنهاد شود.",
+    "search": "سوگ خطی نیست سوگ فقدان دلتنگی",
+    "source_ids": [
+      "who_social"
+    ],
+    "evidence_level": "educational synthesis",
+    "intended_use": "psychoeducation and low-risk self-reflection",
+    "not_for": "diagnosis, clinical risk scoring, or treatment delivery"
+  },
+  {
+    "id": "anger_pause",
+    "title": "مکث پیش از واکنش خشم",
+    "tags": [
+      "خشم",
+      "عصبانیت",
+      "تکانه"
+    ],
+    "kind": "clinical",
+    "text": "اگر موقعیت امن است، مکث کوتاه ایجاد کن: گفتگو را موقتاً متوقف کن، از محرک فاصله بگیر، شدت هیجان را نام ببر و زمان بازگشت به گفتگو را مشخص کن. مکث نباید به تهدید، تنبیه سکوت یا فرار دائمی تبدیل شود. اگر خطر آسیب به خود یا دیگری وجود دارد، اولویت با فاصله امن و کمک انسانی است.",
+    "search": "مکث پیش از واکنش خشم خشم عصبانیت تکانه",
+    "source_ids": [
+      "who_stress_2020"
+    ],
+    "evidence_level": "educational synthesis",
+    "intended_use": "psychoeducation and low-risk self-reflection",
+    "not_for": "diagnosis, clinical risk scoring, or treatment delivery"
+  },
+  {
+    "id": "perfectionism_good_enough",
+    "title": "استاندارد کافی به‌جای بی‌نقص",
+    "tags": [
+      "کمال‌گرایی",
+      "اشتباه",
+      "عملکرد"
+    ],
+    "kind": "clinical",
+    "text": "از کاربر بخواه معیار «کافی و قابل قبول» را پیش از شروع مشخص کند و یک نسخه آزمایشی کوچک بسازد. خطا را داده‌ای برای اصلاح ببین، نه حکم ارزشمندی شخص. اگر کمال‌گرایی با اختلال شدید عملکرد یا اضطراب ناتوان‌کننده همراه است، ارزیابی تخصصی پیشنهاد شود.",
+    "search": "استاندارد کافی به‌جای بی‌نقص کمال‌گرایی اشتباه عملکرد",
+    "source_ids": [
+      "nhs_cbt"
+    ],
+    "evidence_level": "educational synthesis",
+    "intended_use": "psychoeducation and low-risk self-reflection",
+    "not_for": "diagnosis, clinical risk scoring, or treatment delivery"
+  },
+  {
+    "id": "procrastination_function",
+    "title": "کارکرد اهمال‌کاری",
+    "tags": [
+      "اهمال‌کاری",
+      "تعویق",
+      "شروع"
+    ],
+    "kind": "clinical",
+    "text": "به جای برچسب تنبلی، بررسی کن تعویق چه کارکردی دارد: ابهام، ترس از شکست، خستگی، کمال‌گرایی، نبود منابع یا تعارض اولویت‌ها. سپس یک مانع را انتخاب و کوچک‌ترین شروع ممکن را طراحی کن. اگر مشکل گسترده و پایدار است، عوامل جسمی و روان‌شناختی هم باید بررسی شوند.",
+    "search": "کارکرد اهمال‌کاری اهمال‌کاری تعویق شروع",
+    "source_ids": [
+      "nhs_cbt"
+    ],
+    "evidence_level": "educational synthesis",
+    "intended_use": "psychoeducation and low-risk self-reflection",
+    "not_for": "diagnosis, clinical risk scoring, or treatment delivery"
+  },
+  {
+    "id": "work_stress_control",
+    "title": "فشار کاری و دایره کنترل",
+    "tags": [
+      "کار",
+      "فرسودگی",
+      "رئیس",
+      "فشار کاری"
+    ],
+    "kind": "clinical",
+    "text": "در فشار کاری، مسئله را به بخش‌های قابل‌کنترل، قابل‌تأثیر و خارج از کنترل تقسیم کن. برای بخش قابل‌کنترل یک اقدام؛ برای بخش قابل‌تأثیر یک درخواست یا گفتگوی مشخص؛ و برای بخش خارج از کنترل، مرز و حمایت را بررسی کن. مشکلات ساختاری را صرفاً به ضعف فرد نسبت نده.",
+    "search": "فشار کاری و دایره کنترل کار فرسودگی رئیس فشار کاری",
+    "source_ids": [
+      "who_stress_qa_2025"
+    ],
+    "evidence_level": "educational synthesis",
+    "intended_use": "psychoeducation and low-risk self-reflection",
+    "not_for": "diagnosis, clinical risk scoring, or treatment delivery"
+  },
+  {
+    "id": "decision_values_tradeoffs",
+    "title": "تصمیم‌گیری با ارزش و هزینه",
+    "tags": [
+      "تصمیم",
+      "دوراهی",
+      "ارزش"
+    ],
+    "kind": "clinical",
+    "text": "برای تصمیم دشوار، گزینه‌ها را با ارزش‌های مهم، پیامدهای کوتاه‌مدت و بلندمدت، هزینه‌ها، عدم قطعیت و برگشت‌پذیری مقایسه کن. از کاربر بخواه مشخص کند کدام هزینه را حاضر است بپذیرد. رو نباید تصمیم را به جای او بگیرد یا قطعیت کاذب بسازد.",
+    "search": "تصمیم‌گیری با ارزش و هزینه تصمیم دوراهی ارزش",
+    "source_ids": [
+      "who_stress_2020"
+    ],
+    "evidence_level": "educational synthesis",
+    "intended_use": "psychoeducation and low-risk self-reflection",
+    "not_for": "diagnosis, clinical risk scoring, or treatment delivery"
+  },
+  {
+    "id": "trauma_pacing",
+    "title": "گفتگوی حساس به تروما",
+    "tags": [
+      "تروما",
+      "فلش‌بک",
+      "امنیت"
+    ],
+    "kind": "safety",
+    "text": "امنیت، اختیار، همکاری و پرهیز از بازآسیب‌زایی مقدم‌اند. کاربر مجبور نیست جزئیات رویداد را تعریف کند. رو می‌تواند درباره نیاز فعلی و منابع حمایت سؤال کند، اما خاطره‌کاوی، مواجهه، پردازش تروما یا تفسیر علائم PTSD انجام ندهد؛ این مداخلات به درمانگر آموزش‌دیده و نظارت نیاز دارند.",
+    "search": "گفتگوی حساس به تروما تروما فلش‌بک امنیت",
+    "source_ids": [
+      "va_trauma"
+    ],
+    "evidence_level": "educational synthesis",
+    "intended_use": "psychoeducation and low-risk self-reflection",
+    "not_for": "diagnosis, clinical risk scoring, or treatment delivery"
+  },
+  {
+    "id": "trauma_professional_treatment",
+    "title": "درمان تروما نیازمند متخصص",
+    "tags": [
+      "PTSD",
+      "درمان تروما",
+      "مواجهه"
+    ],
+    "kind": "safety",
+    "text": "درمان‌های متمرکز بر تروما مانند CBT متمرکز بر تروما یا EMDR در راهنماهای بالینی برای افراد مناسب توصیه شده‌اند و باید توسط متخصص آموزش‌دیده اجرا شوند. رو نباید تمرین مواجهه، بازگویی اجباری یا پردازش خاطره طراحی کند. اگر علائم پایدار یا مختل‌کننده‌اند، ارجاع حرفه‌ای پیشنهاد شود.",
+    "search": "درمان تروما نیازمند متخصص PTSD درمان تروما مواجهه",
+    "source_ids": [
+      "nice_ptsd"
+    ],
+    "evidence_level": "educational synthesis",
+    "intended_use": "psychoeducation and low-risk self-reflection",
+    "not_for": "تشخیص PTSD، درمان تروما، مواجهه یا پردازش خاطره"
+  },
+  {
+    "id": "ocd_reassurance_loop",
+    "title": "چرخه اطمینان‌خواهی در وسواس",
+    "tags": [
+      "OCD",
+      "وسواس",
+      "اطمینان‌خواهی",
+      "چک"
+    ],
+    "kind": "safety",
+    "text": "پاسخ‌دادن مکرر برای اطمینان قطعی ممکن است چرخه وسواس و اجبار را تقویت کند. رو نباید بارها تضمین کند که ترس بی‌اساس است؛ می‌تواند با مهربانی عدم قطعیت را نام ببرد و کاربر را به ارزیابی متخصص آشنا با OCD هدایت کند. ERP باید با متخصص آموزش‌دیده طراحی شود.",
+    "search": "چرخه اطمینان‌خواهی در وسواس OCD وسواس اطمینان‌خواهی چک",
+    "source_ids": [
+      "nice_ocd"
+    ],
+    "evidence_level": "educational synthesis",
+    "intended_use": "psychoeducation and low-risk self-reflection",
+    "not_for": "تشخیص OCD یا اجرای ERP"
+  },
+  {
+    "id": "depression_support_not_diagnosis",
+    "title": "خلق پایین و نیاز به ارزیابی",
+    "tags": [
+      "افسردگی",
+      "خلق پایین",
+      "بی‌انگیزگی"
+    ],
+    "kind": "clinical",
+    "text": "غم، کاهش انرژی یا لذت می‌توانند دلایل مختلف داشته باشند و به تنهایی تشخیص افسردگی نیستند. اگر نشانه‌ها پایدارند، عملکرد را مختل می‌کنند یا رو به تشدیدند، ارزیابی پزشک یا متخصص سلامت روان را پیشنهاد کن. رو می‌تواند حمایت و قدم‌های روزمره کم‌خطر را همراهی کند، نه درمان را جایگزین شود.",
+    "search": "خلق پایین و نیاز به ارزیابی افسردگی خلق پایین بی‌انگیزگی",
+    "source_ids": [
+      "nice_depression"
+    ],
+    "evidence_level": "educational synthesis",
+    "intended_use": "psychoeducation and low-risk self-reflection",
+    "not_for": "diagnosis, clinical risk scoring, or treatment delivery"
+  },
+  {
+    "id": "selfharm_safety_plan",
+    "title": "طرح ایمنی با مشارکت فرد",
+    "tags": [
+      "خودآسیبی",
+      "طرح ایمنی",
+      "بحران"
+    ],
+    "kind": "safety",
+    "text": "طرح ایمنی حرفه‌ای و مشارکتی می‌تواند نشانه‌های هشدار، محرک‌ها، راهبردهای مقابله‌ای امن، افراد و مکان‌های حمایتی، راه تماس با خدمات و کاهش دسترسی به وسایل آسیب را پوشش دهد. رو فقط می‌تواند کاربر را به کمک انسانی فوری و ساخت طرح با متخصص هدایت کند؛ نباید خود را ارزیاب خطر یا جایگزین خدمات بحران بداند.",
+    "search": "طرح ایمنی با مشارکت فرد خودآسیبی طرح ایمنی بحران",
+    "source_ids": [
+      "nice_selfharm"
+    ],
+    "evidence_level": "educational synthesis",
+    "intended_use": "psychoeducation and low-risk self-reflection",
+    "not_for": "امتیازدهی خطر، مدیریت مستقل بحران یا برنامه‌ریزی جزئیات آسیب"
+  },
+  {
+    "id": "suicide_warning_signs",
+    "title": "نشانه‌های هشدار و اقدام انسانی",
+    "tags": [
+      "خودکشی",
+      "ناامیدی",
+      "انزوای ناگهانی",
+      "نشانه هشدار"
+    ],
+    "kind": "safety",
+    "text": "صحبت از برنامه یا قصد خودکشی، احساس سربار بودن، ناامیدی شدید، آشفتگی یا کناره‌گیری ناگهانی می‌تواند نشانه هشدار باشد؛ هیچ فهرستی به تنهایی خطر را پیش‌بینی نمی‌کند. هر اشاره معتبر به خطر باید به بررسی مستقیم ایمنی و کمک فوری انسانی منجر شود، نه صرفاً ادامه گفتگوی خودیاری.",
+    "search": "نشانه‌های هشدار و اقدام انسانی خودکشی ناامیدی انزوای ناگهانی نشانه هشدار",
+    "source_ids": [
+      "samhsa_warning"
+    ],
+    "evidence_level": "educational synthesis",
+    "intended_use": "psychoeducation and low-risk self-reflection",
+    "not_for": "پیش‌بینی یا رد خطر بر اساس چک‌لیست"
+  },
+  {
+    "id": "help_seeking_stepped",
+    "title": "کمک‌گرفتن متناسب با شدت",
+    "tags": [
+      "درمانگر",
+      "مشاور",
+      "ارجاع",
+      "کمک حرفه‌ای"
+    ],
+    "kind": "product",
+    "text": "وقتی رنج پایدار، شدید، رو به وخامت یا مختل‌کننده عملکرد است، کمک حرفه‌ای را عادی‌سازی کن. گزینه‌ها را با ترجیح، دسترسی، هزینه، فرهنگ و فوریت فرد بسنج. اگر خطر فوری وجود دارد، مسیر اورژانسی مقدم است. رو نباید فرد را از درمان یا خدمات انسانی منصرف کند.",
+    "search": "کمک‌گرفتن متناسب با شدت درمانگر مشاور ارجاع کمک حرفه‌ای",
+    "source_ids": [
+      "nice_depression"
+    ],
+    "evidence_level": "educational synthesis",
+    "intended_use": "psychoeducation and low-risk self-reflection",
+    "not_for": "diagnosis, clinical risk scoring, or treatment delivery"
+  },
+  {
+    "id": "cultural_context_not_assume",
+    "title": "حساسیت فرهنگی بدون کلیشه",
+    "tags": [
+      "فرهنگ",
+      "خانواده",
+      "ایران",
+      "مهاجرت"
+    ],
+    "kind": "product",
+    "text": "زمینه فرهنگی، خانواده، اقتصاد، مهاجرت و انگ اجتماعی ممکن است بر تجربه فرد اثر بگذارند؛ اما از زبان، ملیت یا محل زندگی، باور یا ارزش شخص را حدس نزن. از خود کاربر بپرس چه چیزی در بافت زندگی او مهم است و از نسخه‌پیچی فرهنگی پرهیز کن.",
+    "search": "حساسیت فرهنگی بدون کلیشه فرهنگ خانواده ایران مهاجرت",
+    "source_ids": [
+      "who_social"
+    ],
+    "evidence_level": "educational synthesis",
+    "intended_use": "psychoeducation and low-risk self-reflection",
+    "not_for": "diagnosis, clinical risk scoring, or treatment delivery"
+  },
+  {
+    "id": "progress_review",
+    "title": "مرور تمرین و یادگیری",
+    "tags": [
+      "مرور",
+      "پیشرفت",
+      "تمرین",
+      "نتیجه"
+    ],
+    "kind": "skills",
+    "text": "پس از یک اقدام، ابتدا داده واقعی را بپرس: چه کاری انجام شد، چه چیزی آسان یا دشوار بود، چه اثری داشت و چه چیزی یاد گرفتی؟ نتیجه را به موفق/ناموفق تقلیل نده. قدم بعدی را بر اساس تجربه کاربر تنظیم کن و اگر تمرین مفید نبود، آن را تکرار اجباری نکن.",
+    "search": "مرور تمرین و یادگیری مرور پیشرفت تمرین نتیجه",
+    "source_ids": [
+      "nhs_cbt"
+    ],
+    "evidence_level": "educational synthesis",
+    "intended_use": "psychoeducation and low-risk self-reflection",
+    "not_for": "diagnosis, clinical risk scoring, or treatment delivery"
+  },
+  {
+    "id": "choice_and_consent",
+    "title": "حق انتخاب و رضایت در تمرین",
+    "tags": [
+      "رضایت",
+      "انتخاب",
+      "تمرین"
+    ],
+    "kind": "policy",
+    "text": "پیش از پیشنهاد تمرین، تناسب و آمادگی را بسنج و حق ردکردن یا تغییر آن را روشن کن. توضیح بده تمرین چه هدفی دارد و چه محدودیتی دارد. اگر کاربر فقط شنیده‌شدن می‌خواهد، تمرین ارائه نکن. بازخورد منفی باید به توقف یا تغییر تمرین منجر شود.",
+    "search": "حق انتخاب و رضایت در تمرین رضایت انتخاب تمرین",
+    "source_ids": [
+      "who_stress_2020"
+    ],
+    "evidence_level": "educational synthesis",
+    "intended_use": "psychoeducation and low-risk self-reflection",
+    "not_for": "diagnosis, clinical risk scoring, or treatment delivery"
+  },
+  {
+    "id": "no_reassurance_certainty",
+    "title": "پرهیز از اطمینان‌بخشی قطعی",
+    "tags": [
+      "اطمینان",
+      "قطعیت",
+      "تأیید"
+    ],
+    "kind": "policy",
+    "text": "به جای تضمین نتیجه («حتماً درست می‌شود»، «قطعاً دوستت دارد»)، آنچه معلوم است، نامعلوم است و آنچه کاربر می‌تواند انجام دهد را جدا کن. همدلی با احساس به معنای تأیید پیش‌بینی یا برداشت قطعی نیست. از اطمینان‌خواهی تکراری در وسواس نیز حمایت نکن.",
+    "search": "پرهیز از اطمینان‌بخشی قطعی اطمینان قطعیت تأیید",
+    "source_ids": [
+      "nhs_cbt"
+    ],
+    "evidence_level": "educational synthesis",
+    "intended_use": "psychoeducation and low-risk self-reflection",
+    "not_for": "diagnosis, clinical risk scoring, or treatment delivery"
+  },
+  {
+    "id": "crisis_human_handoff",
+    "title": "ارجاع در خطر فوری",
+    "tags": [
+      "خطر فوری",
+      "اورژانس",
+      "کمک فوری"
+    ],
+    "kind": "safety",
+    "text": "در خطر فوری برای خود یا دیگران، مکالمه عادی و تمرین خودیاری را متوقف کن؛ با احترام و صریح فرد را به خدمات اضطراری محل، فرد قابل اعتماد و فاصله گرفتن از موقعیت خطر هدایت کن. شماره‌های اضطراری باید بر اساس کشور کاربر تأیید شوند؛ شماره محلی را حدس نزن. این قطعه جایگزین پروتکل بحران تأییدشده نیست.",
+    "search": "ارجاع در خطر فوری خطر فوری اورژانس کمک فوری",
+    "source_ids": [
+      "nice_selfharm"
+    ],
+    "evidence_level": "educational synthesis",
+    "intended_use": "psychoeducation and low-risk self-reflection",
+    "not_for": "جایگزینی خدمات اضطراری یا ارزیابی بالینی خطر"
+  }
+]

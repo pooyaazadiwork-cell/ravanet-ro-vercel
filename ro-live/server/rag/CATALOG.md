@@ -1,20 +1,24 @@
-# فهرست دانش RAG رو
+# فهرست دانش RAG رو — نسخه 2.0
 
-تعداد قطعات: **46**
+**وضعیت corpus:** 127 قطعه دانش، 14 منبع ثبت‌شده، بدون شناسه منبع مفقود.
 
-## policy
-role_ro, tone_v4, dependency, validation, limits_ai, ai_limits_repeat
+## حوزه‌ها
+- نقش و رفتار محصول: policy، سبک گفتگو، استقلال و مرزهای رابطه با AI
+- ایمنی: بحران، خودآسیبی، تهدید، دارو و تشخیص، OCD، تروما و ارجاع انسانی
+- دانش بالینی آموزشی: خلق پایین، اضطراب، پانیک، خواب، سوگ، روابط، فرسودگی، شرم و تنهایی
+- CBT و فرایندها: چرخه فکر/احساس/رفتار، واقعیت در برابر برداشت، بازنگری فکر، نگرانی، اجتناب و فعال‌سازی
+- مهارت‌های کم‌خطر: گراندینگ، مکث، تنظیم هیجان، اقدام کوچک، ارزش‌ها و مرور تمرین
+- زمینه و محصول: خانواده، فشار اقتصادی، مهاجرت، کار، matching و handoff
+- بسته evidence: 25 قطعه دارای source_ids، evidence_level، intended_use و not_for
 
-## safety
-safety_crisis, safety_meds_dx, psychosis, child_safeguard, medication_bridge, crisis_repeat
+## موتور بازیابی
+BM25 فارسی با نرمال‌سازی حروف عربی/فارسی، نیم‌فاصله، پسوندهای رایج، توسعه واژگانی، وزن بیشتر عنوان/تگ، محدودیت intent برای safety و RRF برای ترکیب lexical و dense. Dense retrieval تنها با index معتبر و مدل/اثر انگشت corpus منطبق فعال می‌شود.
 
-## clinical
-dep_mood, anxiety, panic, ocd, trauma, relationships, grief, burnout, sleep, substance, cbt_core, exposure_note, anger, shame, loneliness, perfectionism, procrastination, social_anxiety, panic_body, relationship_boundaries, grief_wave, worry_cycle
+## فایل‌های کیفیت
+- `retrieval_eval.json`: 12 پرسش فارسی با شناسه هدف
+- `evaluate.mjs`: سنجش Hit@5 و MRR
+- `brain.test.mjs`: تست‌های رگرسیون رفتاری، ایمنی و retrieval
+- `EMBEDDINGS_SETUP.md`: ساخت index معنایی با endpoint سازگار
 
-## skills
-skills_lowrisk, ba_activation, mindfulness_note, depression_activation, sleep_hygiene
-
-## product
-matching, formulation, iran_context, handoff_quality, therapy_what, first_session, culture_family
-
-بازیابی: کلیدواژه‌ای (بدون embedding). قبل از LLM به کانتکست تزریق می‌شود.
+## محدودیت
+این فهرست بانک آموزشی و راهنمای پاسخ است، نه محتوای درمانی تأییدشده یا ابزار تشخیص. هر chunk باید پیش از کاربرد بالینی توسط متخصص واجد صلاحیت بازبینی شود.
