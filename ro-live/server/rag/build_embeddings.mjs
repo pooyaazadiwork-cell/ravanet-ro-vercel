@@ -35,15 +35,19 @@ async function requestBatch(batch, attempt = 1) {
     const data = Array.isArray(payload.data) ? payload.data : [];
     if (data.length !== batch.length) throw new Error("Expected " + batch.length + " vectors, received " + data.length);
     const ordered = [...data].sort((a, b) => Number(a.index || 0) - Number(b.index || 0));
+    const validated = [];
+    let batchDimensions = dimensions;
     for (let i = 0; i < ordered.length; i++) {
       const vector = ordered[i].embedding;
       if (!Array.isArray(vector) || !vector.length || vector.some((x) => !Number.isFinite(Number(x)))) {
         throw new Error("Invalid embedding for chunk " + batch[i].id);
       }
-      if (!dimensions) dimensions = vector.length;
-      if (vector.length !== dimensions) throw new Error("Embedding dimensions changed within one batch");
-      vectors.push({ id: batch[i].id, vector: vector.map(Number) });
+      if (!batchDimensions) batchDimensions = vector.length;
+      if (vector.length !== batchDimensions) throw new Error("Embedding dimensions changed within one batch");
+      validated.push({ id: batch[i].id, vector: vector.map(Number) });
     }
+    dimensions = batchDimensions;
+    vectors.push(...validated);
   } catch (error) {
     if (attempt >= 3) throw error;
     await new Promise((resolve) => setTimeout(resolve, 700 * attempt));
