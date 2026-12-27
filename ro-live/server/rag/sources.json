@@ -1,0 +1,142 @@
+[
+  {
+    "id": "who_stress_2020",
+    "organization": "World Health Organization",
+    "title": "Doing What Matters in Times of Stress: An Illustrated Guide",
+    "year": 2020,
+    "url": "https://www.who.int/publications/i/item/9789240003927",
+    "scope": "public self-help skills for stress; grounding, unhooking, values, kindness",
+    "evidence_level": "WHO evidence-informed public guide",
+    "review_status": "editorial synthesis; not clinical treatment protocol"
+  },
+  {
+    "id": "who_stress_qa_2025",
+    "organization": "World Health Organization",
+    "title": "Stress: Questions and Answers",
+    "year": 2025,
+    "url": "https://www.who.int/news-room/questions-and-answers/item/stress",
+    "scope": "stress, routines, sleep, exercise, social connection",
+    "evidence_level": "WHO public health guidance",
+    "review_status": "editorial synthesis"
+  },
+  {
+    "id": "nhs_cbt",
+    "organization": "NHS Every Mind Matters",
+    "title": "Online self-help CBT techniques",
+    "year": null,
+    "url": "https://www.nhs.uk/every-mind-matters/mental-wellbeing-tips/self-help-cbt-techniques/",
+    "scope": "CBT model, thought-feeling-behaviour links, reappraisal and practical self-help",
+    "evidence_level": "national health service public guidance",
+    "review_status": "educational, not therapy"
+  },
+  {
+    "id": "nhs_worry",
+    "organization": "NHS Every Mind Matters",
+    "title": "Tackling your worries",
+    "year": null,
+    "url": "https://www.nhs.uk/every-mind-matters/mental-wellbeing-tips/self-help-cbt-techniques/tackling-your-worries/",
+    "scope": "worry scheduling, writing worries, problem-solving vs hypothetical worry",
+    "evidence_level": "national health service public guidance",
+    "review_status": "educational, not therapy"
+  },
+  {
+    "id": "nhs_anxiety",
+    "organization": "NHS",
+    "title": "Anxiety, fear or panic",
+    "year": null,
+    "url": "https://www.nhs.uk/mental-health/feelings-symptoms-behaviours/feelings-and-symptoms/anxiety-fear-panic/",
+    "scope": "common anxiety experiences, low-risk self-care, when to seek support",
+    "evidence_level": "national health service public guidance",
+    "review_status": "not a diagnostic tool"
+  },
+  {
+    "id": "nhs_sleep",
+    "organization": "NHS",
+    "title": "Insomnia",
+    "year": null,
+    "url": "https://www.nhs.uk/conditions/insomnia/",
+    "scope": "sleep difficulty, duration, help-seeking",
+    "evidence_level": "national health service public guidance",
+    "review_status": "not a substitute for medical assessment"
+  },
+  {
+    "id": "who_social",
+    "organization": "World Health Organization",
+    "title": "Social connection",
+    "year": 2025,
+    "url": "https://www.who.int/news-room/questions-and-answers/item/social-connection",
+    "scope": "social connection, isolation and loneliness",
+    "evidence_level": "WHO public health guidance",
+    "review_status": "conceptual and public health information"
+  },
+  {
+    "id": "nice_depression",
+    "organization": "NICE",
+    "title": "Depression in adults: treatment and management (NG222)",
+    "year": 2022,
+    "url": "https://www.nice.org.uk/guidance/ng222",
+    "scope": "care principles and treatment pathways for adults; CBT and behavioural activation delivered by trained practitioners",
+    "evidence_level": "evidence-based clinical guideline",
+    "review_status": "clinical guideline; Ro must not independently deliver treatment"
+  },
+  {
+    "id": "nice_gad_panic",
+    "organization": "NICE",
+    "title": "Generalised anxiety disorder and panic disorder in adults (CG113)",
+    "year": 2011,
+    "url": "https://www.nice.org.uk/guidance/cg113",
+    "scope": "assessment and treatment pathways for adult GAD and panic disorder",
+    "evidence_level": "evidence-based clinical guideline",
+    "review_status": "clinical guideline; not for chatbot diagnosis"
+  },
+  {
+    "id": "nice_ptsd",
+    "organization": "NICE",
+    "title": "Post-traumatic stress disorder (NG116)",
+    "year": 2018,
+    "url": "https://www.nice.org.uk/guidance/ng116",
+    "scope": "trauma-focused treatment delivered by trained practitioners; safety and stabilisation",
+    "evidence_level": "evidence-based clinical guideline",
+    "review_status": "Ro must not conduct trauma processing or exposure"
+  },
+  {
+    "id": "nice_ocd",
+    "organization": "NICE",
+    "title": "Obsessive-compulsive disorder and body dysmorphic disorder (CG31)",
+    "year": 2005,
+    "url": "https://www.nice.org.uk/guidance/cg31",
+    "scope": "OCD care and CBT including ERP by trained practitioners",
+    "evidence_level": "evidence-based clinical guideline",
+    "review_status": "Ro must not deliver ERP or reinforce compulsions"
+  },
+  {
+    "id": "nice_selfharm",
+    "organization": "NICE",
+    "title": "Self-harm: assessment, management and preventing recurrence (NG225)",
+    "year": 2022,
+    "url": "https://www.nice.org.uk/guidance/ng225",
+    "scope": "person-centred assessment, safety planning and professional care",
+    "evidence_level": "evidence-based clinical guideline",
+    "review_status": "clinical guideline; risk assessment requires trained professionals"
+  },
+  {
+    "id": "samhsa_warning",
+    "organization": "SAMHSA",
+    "title": "Warning Signs of Suicide",
+    "year": 2026,
+    "url": "https://www.samhsa.gov/mental-health/suicidal-behavior/warning-signs",
+    "scope": "warning signs and need for prompt human intervention",
+    "evidence_level": "US public health guidance",
+    "review_status": "not a risk prediction instrument"
+  },
+  {
+    "id": "va_trauma",
+    "organization": "US Department of Veterans Affairs, National Center for PTSD",
+    "title": "Trauma-informed Care",
+    "year": null,
+    "url": "https://www.ptsd.va.gov/professional/treat/care/",
+    "scope": "safety, empowerment, responsiveness and avoiding retraumatisation",
+    "evidence_level": "professional public resource",
+    "review_status": "principles, not a treatment protocol"
+  }
+]
