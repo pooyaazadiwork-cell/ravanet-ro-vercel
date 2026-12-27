@@ -1,0 +1,54 @@
+{
+  "version": 1,
+  "description": "Curated retrieval smoke set. Expected IDs must appear in top 5; not a clinical outcome evaluation.",
+  "cases": [
+    {
+      "query": "واقعیت مشاهده شده ذهن خوانی شواهد",
+      "expected": "cbt_fact_story"
+    },
+    {
+      "query": "نگرانی قابل حل یا فرضی حل مسئله",
+      "expected": "worry_problem_split"
+    },
+    {
+      "query": "مرزبندی نه گفتن حد و مرز",
+      "expected": "relationships_boundary"
+    },
+    {
+      "query": "فعال سازی رفتاری خلق پایین بی انرژی",
+      "expected": "evidence_behavioral_activation"
+    },
+    {
+      "query": "تمرین grounding اضطراب",
+      "expected": "grounding_54321"
+    },
+    {
+      "query": "تروما فلش بک تثبیت امنیت",
+      "expected": "trauma"
+    },
+    {
+      "query": "خودآسیبی برنامه ایمنی بحران",
+      "expected": "selfharm_safety_plan"
+    },
+    {
+      "query": "وسواس اطمینان خواهی چک کردن",
+      "expected": "ocd_reassurance_loop"
+    },
+    {
+      "query": "سوگ فقدان نوسان احساسات",
+      "expected": "evidence_grief"
+    },
+    {
+      "query": "فرسودگی شغلی خستگی فشار کار",
+      "expected": "evidence_burnout"
+    },
+    {
+      "query": "نام گذاری هیجان احساس شدت نیاز",
+      "expected": "evidence_emotion_naming"
+    },
+    {
+      "query": "کمک حرفه ای درمانگر ارجاع عملکرد",
+      "expected": "evidence_help_seeking"
+    }
+  ]
+}
