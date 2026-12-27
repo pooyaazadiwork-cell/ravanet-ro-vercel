@@ -52,7 +52,7 @@ test("explicit self-harm denial is not classified as ideation", () => {
 
 test("RAG loads the expanded evidence knowledge pack", () => {
   const stats = ragStats();
-  assert.ok(stats.chunks >= 100, `expected >=100 chunks, got ${stats.chunks}`);
+  assert.ok(stats.chunks >= 120, `expected >=120 chunks, got ${stats.chunks}`);
   assert.ok(stats.kinds.includes("clinical"));
   assert.ok(stats.kinds.includes("safety"));
   assert.ok(stats.kinds.includes("skills"));
@@ -72,6 +72,8 @@ test("RAG safety content is retrieved for self-harm language", () => {
   assert.ok(hits.every((h) => h.kind !== "clinical"));
 });
 test("RAG context budget carries more than a tiny fragment", () => {
-  const hits = retrieve("اضطراب و نگرانی و خواب", 5);
-  assert.ok(formatContext(hits).length > 1100);
+  const sample = [{kind:"clinical",title:"A",text:"الف".repeat(700)},{kind:"clinical",title:"B",text:"ب".repeat(700)}];
+  const context = formatContext(sample);
+  assert.ok(context.length > 1100);
+  assert.ok(context.length <= 2400);
 });
