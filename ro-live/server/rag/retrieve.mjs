@@ -45,8 +45,8 @@ function normalize(value) {
     .replace(/[\u064B-\u065F\u0670]/g, "")
     .replace(/[‌‍]/g, " ")
     .replace(/[ـ]/g, "")
-    .replace(/[^\\p{L}\\p{N}\\s]/gu, " ")
-    .replace(/\\s+/g, " ")
+    .replace(/[^\p{L}\p{N}\s]/gu, " ")
+    .replace(/\s+/g, " ")
     .trim();
 }
 function tokens(value) {
@@ -59,7 +59,7 @@ function loadChunks() {
   if (fs.existsSync(single)) return JSON.parse(fs.readFileSync(single, "utf8"));
   const all = [];
   for (const name of FILES) {
-    const file = path.join(__dirname, \`chunks_\${name}.json\`);
+    const file = path.join(__dirname, `chunks_${name}.json`);
     if (fs.existsSync(file)) all.push(...JSON.parse(fs.readFileSync(file, "utf8")));
   }
   const seen = new Set();
@@ -81,7 +81,7 @@ const DOCS = RAW.map((c) => {
   const tags = normalize((c.tags || []).join(" "));
   const search = normalize(c.search || "");
   const body = normalize(c.text);
-  const all = normalize(\`\${c.title} \${(c.tags || []).join(" ")} \${c.search || ""} \${c.text}\`);
+  const all = normalize(`${c.title} ${(c.tags || []).join(" ")} ${c.search || ""} ${c.text}`);
   return {
     ...c, titleNorm: title, tagsNorm: tags, searchNorm: search, bodyNorm: body,
     titleTokens: tokens(title), tagTokens: tokens(tags), terms: tokens(all),
@@ -188,7 +188,7 @@ function loadEmbeddingIndex() {
 const EMBEDDINGS = loadEmbeddingIndex();
 const queryEmbeddingCache = new Map();
 function embeddingsConfig() {
-  const base = String(process.env.RO_EMBEDDINGS_BASE_URL || "").replace(/\\/+$/, "");
+  const base = String(process.env.RO_EMBEDDINGS_BASE_URL || "").replace(/\/+$/, "");
   const model = String(process.env.RO_EMBEDDINGS_MODEL || "");
   return { base, model, key: process.env.RO_EMBEDDINGS_API_KEY || "" };
 }
@@ -199,19 +199,19 @@ function denseReady() {
 async function embedQuery(query) {
   const config = embeddingsConfig();
   if (!denseReady()) return null;
-  const cacheKey = \`\${config.model}:\${normalize(query)}\`;
+  const cacheKey = `${config.model}:${normalize(query)}`;
   if (queryEmbeddingCache.has(cacheKey)) return queryEmbeddingCache.get(cacheKey);
-  const endpoint = config.base.endsWith("/embeddings") ? config.base : \`\${config.base}/embeddings\`;
+  const endpoint = config.base.endsWith("/embeddings") ? config.base : `${config.base}/embeddings`;
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 2800);
   try {
     const headers = { "Content-Type": "application/json" };
-    if (config.key) headers.Authorization = \`Bearer \${config.key}\`;
+    if (config.key) headers.Authorization = `Bearer ${config.key}`;
     const response = await fetch(endpoint, {
       method: "POST", headers, signal: controller.signal,
       body: JSON.stringify({ model: config.model, input: query }),
     });
-    if (!response.ok) throw new Error(\`embeddings_http_\${response.status}\`);
+    if (!response.ok) throw new Error(`embeddings_http_${response.status}`);
     const payload = await response.json();
     const vector = payload.data?.[0]?.embedding || payload.embeddings?.[0] || payload.embedding;
     if (!Array.isArray(vector) || vector.length !== EMBEDDINGS.dimensions) throw new Error("invalid_embedding_dimensions");
@@ -309,28 +309,28 @@ export function getKnowledgeChunks() {
   return RAW.map((c) => ({ ...c }));
 }
 export function getEmbeddingText(chunk) {
-  return [chunk.title, (chunk.tags || []).join("، "), chunk.search || "", chunk.text, chunk.evidence_level || "", chunk.not_for || ""].filter(Boolean).join("\\n");
+  return [chunk.title, (chunk.tags || []).join("، "), chunk.search || "", chunk.text, chunk.evidence_level || "", chunk.not_for || ""].filter(Boolean).join("\n");
 }
 export function getCorpusFingerprint() {
-  return RAW.map((c) => \`\${c.id}:\${c.title}:\${c.text}\`).join("\\n").length.toString(36) + ":" + RAW.length;
+  return RAW.map((c) => `${c.id}:${c.title}:${c.text}`).join("\n").length.toString(36) + ":" + RAW.length;
 }
 export function formatContext(chunks, maxChars = 3200) {
   if (!chunks?.length) return "";
-  const header = "دانش بازیابی‌شده روانت (منبع آموزشی؛ نه تشخیص یا پروتکل درمان):\\n\\n";
+  const header = "دانش بازیابی‌شده روانت (منبع آموزشی؛ نه تشخیص یا پروتکل درمان):\n\n";
   const parts = [];
   let used = header.length;
   for (const chunk of chunks) {
     const sources = (chunk.source_ids || []).map((id) => SOURCES.get(id)).filter(Boolean);
     const sourceLine = sources.length
-      ? \`منابع: \${sources.map((s) => \`\${s.organization} — \${s.title}\`).join("؛ ")}\`
+      ? `منابع: ${sources.map((s) => `${s.organization} — ${s.title}`).join("؛ ")}`
       : "منبع: محتوای آموزشی داخلی؛ نیازمند بازبینی";
-    const block = \`[\${chunk.kind}] \${chunk.title}\\n\${chunk.text}\\n\${sourceLine}\${chunk.evidence_level ? \`\\nسطح شواهد: \${chunk.evidence_level}\` : ""}\${chunk.not_for ? \`\\nمحدودیت: \${chunk.not_for}\` : ""}\`;
+    const block = `[${chunk.kind}] ${chunk.title}\n${chunk.text}\n${sourceLine}${chunk.evidence_level ? `\nسطح شواهد: ${chunk.evidence_level}` : ""}${chunk.not_for ? `\nمحدودیت: ${chunk.not_for}` : ""}`;
     if (used + block.length + 2 > maxChars && parts.length) break;
     if (block.length + header.length > maxChars) continue;
     parts.push(block);
     used += block.length + 2;
   }
-  return header + parts.join("\\n\\n");
+  return header + parts.join("\n\n");
 }
 export function ragStats() {
   const missingSources = unique(RAW.flatMap((c) => c.source_ids || []).filter((id) => !SOURCES.has(id)));
