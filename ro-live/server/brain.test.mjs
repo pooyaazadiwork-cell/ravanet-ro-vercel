@@ -11,6 +11,7 @@ test("Ro respects a request to only listen", () => {
 });
 test("Ro offers a single practical exercise when requested", () => {
   assert.equal(analyzeRoTurn("یه تمرین عملی بهم بده").intent, "practice");
+  assert.equal(analyzeRoTurn("یه تمرین بده").intent, "practice");
 });
 test("Ro reviews reported exercise outcomes", () => {
   assert.equal(analyzeRoTurn("تمرین رو انجام دادم ولی جواب نداد").intent, "review");
