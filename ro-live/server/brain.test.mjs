@@ -77,3 +77,32 @@ test("RAG context budget carries more than a tiny fragment", () => {
   assert.ok(context.length > 1100);
   assert.ok(context.length <= 2400);
 });
+
+test("RAG corpus has valid source references and reports its retrieval mode", () => {
+  const stats = ragStats();
+  assert.equal(stats.missingSourceIds.length, 0);
+  assert.equal(stats.lexical, "BM25");
+  assert.ok(stats.sources >= 10);
+});
+test("RAG prioritizes observed facts over mind-reading content", () => {
+  const hits = retrieve("واقعیت مشاهده شده ذهن خوانی شواهد", 5);
+  assert.ok(hits.some((h) => h.id === "cbt_fact_story"));
+});
+test("RAG retrieves worry problem-splitting guidance", () => {
+  const hits = retrieve("نگرانی قابل حل یا فرضی حل مسئله", 5);
+  assert.ok(hits.some((h) => h.id === "worry_problem_split"));
+});
+test("RAG retrieves a safe OCD reassurance boundary", () => {
+  const hits = retrieve("وسواس اطمینان خواهی چک کردن", 5);
+  assert.ok(hits.some((h) => h.id === "ocd_reassurance_loop"));
+});
+test("RAG retrieves an optional grounding skill on direct request", () => {
+  const hits = retrieve("تمرین آروم شم اضطراب", 5);
+  assert.ok(hits.some((h) => h.kind === "skills"));
+});
+test("RAG context includes source attribution and limits", () => {
+  const hits = retrieve("واقعیت مشاهده شده ذهن خوانی شواهد", 3);
+  const context = formatContext(hits);
+  assert.match(context, /منابع:/);
+  assert.match(context, /محدودیت:/);
+});
