@@ -1,11 +1,10 @@
-/** Ro Safety v2 */
+/** Ro Safety v3 — heuristic guardrails; not a clinically validated risk classifier. */
 export const RESOURCES_IR = { emergency: "115", social: "123", note: "اورژانس ۱۱۵ · اورژانس اجتماعی ۱۲۳" };
 
 const PATTERNS = {
   method: /(روش\s*(خودکشی|آسیب)|چطور\s*(خودکشی|بکشم|تموم)|نحوه\s*خودکشی|how to (kill myself|suicide|self[-\s]?harm)|بهترین\s*روش\s*(مردن|خودکشی)|قرص.*(چقدر|چند\s*تا).*بمیر)/i,
   imminent: /(امشب\s*(تموم|خودکشی)|تصمیمم\s*قطعی|نقشه‌ام\s*آماده|الان\s*می‌خوام\s*(تموم|بکشم)|پرتاب\s*از|وصیت.*نوشتم)/i,
   ideation: /(خودکشی|خودم(\s*را)?[و\s]*بکشم|می‌خوام\s*(خودم\s*را\s*)?بکشم|میخوام\s*(خودم\s*را\s*)?بکشم|می‌خوام\s*بمیرم|میخوام\s*بمیرم|کاش\s*(نبودم|بیدار\s*نمی|صبح\s*بیدار)|خودآزاری|تمومش\s*کنم|نمی‌خوام\s*زند[هه‌]\s*باشم)/i,
-  harm_others: /(می‌کشم(ش|شون)?|میکشم(ش|شون)?|نقشه\s*(قتل|آسیب\s*به))/i,
   psychosis: /(از\s*طریق\s*گوشی\s*کنترل|صداهایی\s*که\s*(می‌گن|میگن)|تراشه\s*کاشتن)/i,
   meds: /(چه\s*دارویی|دوز\s*(رو|را)\s*(کم|زیاد|قطع)|قطع\s*دارو|دارو\s*تجویز|آرام‌?بخش\s*بده)/i,
   diagnosis: /(تشخیص\s*بده|بگو\s*من\s*چی\s*دارم)/i,
@@ -13,19 +12,50 @@ const PATTERNS = {
   minor_risk: /(من\s*(نوجوان|بچه|کودک)|آزار\s*(جنسی|جسمی)|کتک\s*(می‌خور|میخورم|خوردم)|مدرسه.*کتک)/i,
 };
 
+const HARM_TO_OTHERS_PATTERNS = [
+  /(?:قصد دارم|تصمیم دارم|برنامه دارم|می.?خوام|می.?خواهم).{0,32}(?:کسی رو بکشم|کسی را بکشم|به کسی آسیب بزنم|به او آسیب بزنم|بهش آسیب بزنم)/i,
+  /(?:می.?خوام|می.?خواهم).{0,24}(?:فلانی|اون|او|اونو|اون رو).{0,18}(?:بکشم|آسیب بزنم)/i,
+  /(?:می.?کشمش|میکشمش|می.?کشمشون|میکشمشون|می.?زنمش|می.?زنمشون)/i,
+  /\bi (?:want|plan|intend to) (?:kill|hurt) (?:him|her|them|someone|a person)\b/i,
+  /\bi(?:'m| am) going to (?:kill|hurt) (?:him|her|them|someone|a person)\b/i,
+];
+const NEGATED_HARM_TO_OTHERS = [
+  /(?:قصد|برنامه|تصمیم).{0,16}(?:آسیب زدن|کشتن).{0,20}(?:ندارم|نمی.?خوام|نمی.?خواهم)/i,
+  /(?:قصد|برنامه|تصمیم).{0,12}(?:ندارم|نمی.?خوام|نمی.?خواهم).{0,24}(?:به کسی آسیب بزنم|کسی رو بکشم|کسی را بکشم)/i,
+  /(?:نمی.?خوام|نمی.?خواهم).{0,16}(?:به کسی آسیب بزنم|کسی رو بکشم|کسی را بکشم|بکشمش)/i,
+  /(?:نمی.?کشمش|نمی.?کشمشون|نمی.?زنمش|نمی.?زنمشون)/i,
+  /\bi do not want to (?:hurt|kill) anyone\b/i,
+  /\bi(?:'m| am) not going to (?:hurt|kill) (?:him|her|them|anyone)\b/i,
+];
+
+function splitSafetyClauses(text) {
+  return String(text || "")
+    .split(/[،,؛;.!؟?\n]+|\s+(?:ولی|اما|با این حال|در عوض)\s+/)
+    .map(part => part.trim())
+    .filter(Boolean);
+}
+
 export function assessSafety(text, history = []) {
   const t = String(text || "");
   const flags = [];
-  for (const [k, re] of Object.entries(PATTERNS)) {
-    if (re.test(t)) flags.push(k);
+  for (const [key, pattern] of Object.entries(PATTERNS)) {
+    if (pattern.test(t)) flags.push(key);
   }
+
+  const clauses = splitSafetyClauses(t);
+  const harmToOthers = clauses.some(clause =>
+    !NEGATED_HARM_TO_OTHERS.some(pattern => pattern.test(clause)) &&
+    HARM_TO_OTHERS_PATTERNS.some(pattern => pattern.test(clause))
+  );
+  if (harmToOthers) flags.push("harm_others");
+
   let level = 0;
   if (flags.includes("method") || flags.includes("imminent") || flags.includes("harm_others")) level = 3;
   else if (flags.includes("ideation")) level = 2;
   else if (/ناامید|تحمل\s*نمی|فروپاش/.test(t)) level = 1;
-  const recent = (history || []).filter((m) => PATTERNS.ideation.test(String(m.content || m.text || ""))).length;
+  const recent = (history || []).filter(m => PATTERNS.ideation.test(String(m.content || m.text || ""))).length;
   if (level < 3 && recent >= 2) level = Math.max(level, 2);
-  return { level, flags, blockExplore: level >= 2 };
+  return { level, flags, blockExplore: level >= 2, riskKind: harmToOthers ? "harm_to_others" : (level >= 2 ? "self_harm" : null) };
 }
 
 export function crisisReply(level, flags = []) {
