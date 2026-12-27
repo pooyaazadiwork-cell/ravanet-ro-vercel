@@ -1,20 +1,15 @@
-# فهرست دانش RAG رو
+# فهرست دانش RAG رو — نسخه 1.6
 
-تعداد قطعات: **46**
+مجموعه شامل فایل‌های policy، safety، clinical، skills، product، iran و evidence است.
+تعداد قطعات با اجرای `ragStats()` در زمان اجرا از روی فایل‌های موجود محاسبه می‌شود؛ از عدد ثابت در مستندات استفاده نکنید.
 
-## policy
-role_ro, tone_v4, dependency, validation, limits_ai, ai_limits_repeat
+## بسته تکمیلی evidence (25 قطعه)
+- CBT: ثبت فکر، الگوهای تفسیر، فعال‌سازی رفتاری، حل مسئله
+- اضطراب و تنظیم هیجان: نگرانی قابل حل/فرضی، تحمل عدم قطعیت، نام‌گذاری هیجان، گراندینگ
+- ارزش‌ها و انگیزش: روشن‌سازی ارزش‌ها، خودمهربانی، انگیزش خودمختار
+- روابط: مرزبندی، ترمیم تعارض، کاهش تنش
+- موضوعات پرتکرار: سوگ، فرسودگی، خواب، اضطراب اجتماعی، پانیک
+- مرزهای بالینی/ایمنی: وسواس و اطمینان‌خواهی، پاسخ تروماآگاه، خودآسیبی و برنامه ایمنی، ارجاع حرفه‌ای
+- Journey: مرور نتیجه تمرین و تطبیق قدم بعدی
 
-## safety
-safety_crisis, safety_meds_dx, psychosis, child_safeguard, medication_bridge, crisis_repeat
-
-## clinical
-dep_mood, anxiety, panic, ocd, trauma, relationships, grief, burnout, sleep, substance, cbt_core, exposure_note, anger, shame, loneliness, perfectionism, procrastination, social_anxiety, panic_body, relationship_boundaries, grief_wave, worry_cycle
-
-## skills
-skills_lowrisk, ba_activation, mindfulness_note, depression_activation, sleep_hygiene
-
-## product
-matching, formulation, iran_context, handoff_quality, therapy_what, first_session, culture_family
-
-بازیابی: کلیدواژه‌ای (بدون embedding). قبل از LLM به کانتکست تزریق می‌شود.
+هر قطعه دارای `source_ids`, `evidence_level`, `intended_use` و `not_for` است.
