@@ -36,7 +36,7 @@ function loadChunks() {
   const single = path.join(__dirname, "chunks.json");
   if (fs.existsSync(single)) return JSON.parse(fs.readFileSync(single, "utf8"));
   const all = [];
-  for (const k of ["policy", "safety", "clinical", "skills", "product", "iran", "evidence"]) {
+  for (const k of ["policy", "safety", "clinical", "core", "skills", "product", "iran", "evidence"]) {
     const f = path.join(__dirname, `chunks_${k}.json`);
     if (fs.existsSync(f)) all.push(...JSON.parse(fs.readFileSync(f, "utf8")));
   }
