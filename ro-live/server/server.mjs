@@ -90,7 +90,7 @@ function readJson(req) {
   });
 }
 
-function buildMessages(history, userText, userId, form, person) {
+async function buildMessages(history, userText, userId, form, person) {
   const messages = (history || [])
     .filter((m) => m && (m.role === "user" || m.role === "assistant" || m.role === "ro"))
     .slice(-16)
