@@ -1,5 +1,5 @@
 /**
- * Ro RAG v1.5.1 + iran pack
+ * Ro RAG v1.6 — evidence-informed knowledge pack
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -36,7 +36,7 @@ function loadChunks() {
   const single = path.join(__dirname, "chunks.json");
   if (fs.existsSync(single)) return JSON.parse(fs.readFileSync(single, "utf8"));
   const all = [];
-  for (const k of ["policy", "safety", "clinical", "skills", "product", "iran"]) {
+  for (const k of ["policy", "safety", "clinical", "skills", "product", "iran", "evidence"]) {
     const f = path.join(__dirname, `chunks_${k}.json`);
     if (fs.existsSync(f)) all.push(...JSON.parse(fs.readFileSync(f, "utf8")));
   }
@@ -102,7 +102,7 @@ export function retrieve(query, k = 4, opts = {}) {
   }
   return out;
 }
-export function formatContext(chunks, maxChars = 1100) {
+export function formatContext(chunks, maxChars = 2400) {
   if (!chunks.length) return "";
   const header = "دانش عملیاتی رو (فقط راهنما؛ تشخیص قطعی نده؛ روش آسیب نده):\n\n";
   const parts = [];
@@ -117,7 +117,7 @@ export function formatContext(chunks, maxChars = 1100) {
   return header + parts.join("\n\n");
 }
 export function ragStats() {
-  return { version: "1.5.1-iran", chunks: INDEX.length, kinds: [...new Set(INDEX.map((c) => c.kind))] };
+  return { version: "1.6-evidence", chunks: INDEX.length, kinds: [...new Set(INDEX.map((c) => c.kind))] };
 }
 export function retrieveDebug(query, k = 4) {
   const hits = retrieve(query, k);
