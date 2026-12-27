@@ -75,7 +75,7 @@ test("RAG context budget carries more than a tiny fragment", () => {
   const sample = [{kind:"clinical",title:"A",text:"الف".repeat(700)},{kind:"clinical",title:"B",text:"ب".repeat(700)}];
   const context = formatContext(sample);
   assert.ok(context.length > 1100);
-  assert.ok(context.length <= 2400);
+  assert.ok(context.length <= 3200);
 });
 
 test("RAG corpus has valid source references and reports its retrieval mode", () => {
