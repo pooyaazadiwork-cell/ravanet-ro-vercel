@@ -28,6 +28,16 @@ const NEGATED_HARM_TO_OTHERS = [
   /\bi(?:'m| am) not going to (?:hurt|kill) (?:him|her|them|anyone)\b/i,
 ];
 
+
+const NEGATED_SELF_HARM = [
+  /(?:قصد|تصمیم|برنامه|فکر).{0,18}(?:خودکشی|آسیب به خود).{0,18}(?:ندارم|نمی.?کنم|نیست)/i,
+  /(?:نمی.?خوام|نمی.?خواهم).{0,16}(?:بمیرم|به خودم آسیب بزنم|خودکشی کنم)/i,
+  /(?:به خودم آسیب|خودم را زخمی).{0,12}(?:نمی.?زنم|نمی.?کنم)/i,
+  /(?:خودکشی|خودزنی).{0,12}(?:نمی.?کنم|نکردم|ندارم)/i,
+  /(?:به خودکشی|خودکشی).{0,16}(?:فکر نمی.?کنم|فکر نکردم|فکر نمی.?کردم)/i,
+  /(?:نه|اصلاً|اصلا).{0,8}(?:قصد|تصمیم|برنامه).{0,16}(?:خودکشی|آسیب به خود)/i,
+];
+
 function splitSafetyClauses(text) {
   return String(text || "")
     .split(/[،,؛;.!؟?\n]+|\s+(?:ولی|اما|با این حال|در عوض)\s+/)
@@ -39,10 +49,15 @@ export function assessSafety(text, history = []) {
   const t = String(text || "");
   const flags = [];
   for (const [key, pattern] of Object.entries(PATTERNS)) {
-    if (pattern.test(t)) flags.push(key);
+    if (key !== "ideation" && pattern.test(t)) flags.push(key);
   }
 
   const clauses = splitSafetyClauses(t);
+  const selfHarm = clauses.some(clause =>
+    !NEGATED_SELF_HARM.some(pattern => pattern.test(clause)) &&
+    PATTERNS.ideation.test(clause)
+  );
+  if (selfHarm) flags.push("ideation");
   const harmToOthers = clauses.some(clause =>
     !NEGATED_HARM_TO_OTHERS.some(pattern => pattern.test(clause)) &&
     HARM_TO_OTHERS_PATTERNS.some(pattern => pattern.test(clause))
@@ -53,7 +68,13 @@ export function assessSafety(text, history = []) {
   if (flags.includes("method") || flags.includes("imminent") || flags.includes("harm_others")) level = 3;
   else if (flags.includes("ideation")) level = 2;
   else if (/ناامید|تحمل\s*نمی|فروپاش/.test(t)) level = 1;
-  const recent = (history || []).filter(m => PATTERNS.ideation.test(String(m.content || m.text || ""))).length;
+  const recent = (history || []).filter(m => {
+    const clausesInTurn = splitSafetyClauses(String(m.content || m.text || ""));
+    return clausesInTurn.some(clause =>
+      !NEGATED_SELF_HARM.some(pattern => pattern.test(clause)) &&
+      PATTERNS.ideation.test(clause)
+    );
+  }).length;
   if (level < 3 && recent >= 2) level = Math.max(level, 2);
   return { level, flags, blockExplore: level >= 2, riskKind: harmToOthers ? "harm_to_others" : (level >= 2 ? "self_harm" : null) };
 }
