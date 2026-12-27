@@ -13,6 +13,7 @@ import {
   postFilter,
 } from "../ro-live/server/safety_lib.mjs";
 import { retrieve, formatContext, ragStats } from "../ro-live/server/rag/retrieve.mjs";
+import { analyzeRoTurn, buildRoReasoningDirective, buildSecondBrainContext } from "../ro-live/server/clinical_reasoning.mjs";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
@@ -71,7 +72,7 @@ function inferPersonHints(history) {
   return "نشانه‌های شخص از گفتگوی اخیر (فرضی، نه تشخیص): " + traits.join(" | ");
 }
 
-function buildMessages(userText, history, memoryContext, ragContext) {
+function buildMessages(userText, history, memoryContext, ragContext, reasoningDirective, secondBrainContext) {
   const prev = (history || [])
     .filter((m) => m && (m.role === "user" || m.role === "assistant" || m.role === "ro"))
     .slice(-12)
@@ -80,6 +81,8 @@ function buildMessages(userText, history, memoryContext, ragContext) {
       content: String(m.content || m.text || ""),
     }));
   const msgs = [{ role: "system", content: SYSTEM }];
+  if (reasoningDirective) msgs.push({ role: "system", content: reasoningDirective });
+  if (secondBrainContext) msgs.push({ role: "system", content: secondBrainContext });
   if (prev.length > 0) {
     msgs.push({
       role: "system",
@@ -187,6 +190,17 @@ export default async function handler(req, res) {
             .join("\n")
         : "");
 
+    const reasoningPlan = analyzeRoTurn(userText, history.map((m) => ({
+      role: m?.role === "ro" ? "assistant" : m?.role,
+      content: String(m?.content || m?.text || ""),
+    })).filter((m) => m.role === "user" || m.role === "assistant"));
+    const reasoningDirective = buildRoReasoningDirective(reasoningPlan);
+    const secondBrain = body.secondBrain || {};
+    const secondBrainContext = buildSecondBrainContext(
+      Array.isArray(body.memoryNodes) ? body.memoryNodes : (Array.isArray(secondBrain.nodes) ? secondBrain.nodes : []),
+      Array.isArray(body.memoryLinks) ? body.memoryLinks : (Array.isArray(secondBrain.edges) ? secondBrain.edges : [])
+    );
+
     let ragContext = "";
     try {
       const hits = retrieve(userText, 3);
@@ -196,7 +210,7 @@ export default async function handler(req, res) {
     }
 
     const maxTokens = Number(body.max_tokens || body.maxTokens || process.env.RO_MAX_TOKENS || 2000);
-    const messages = buildMessages(userText, history, memoryContext, ragContext);
+    const messages = buildMessages(userText, history, memoryContext, ragContext, reasoningDirective, secondBrainContext);
     const r = await fetch(`${BASE_URL}/chat/completions`, {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: authHeader(API_KEY) },
@@ -216,6 +230,7 @@ export default async function handler(req, res) {
       source: "llm",
       model: MODEL,
       quality: q,
+      roIntent: reasoningPlan.intent,
       rag: ragStats(),
       safety: { level: safety.level, flags: safety.flags },
     });
