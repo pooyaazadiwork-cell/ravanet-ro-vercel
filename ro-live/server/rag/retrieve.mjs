@@ -50,8 +50,14 @@ function normalize(value) {
     .replace(/\s+/g, " ")
     .trim();
 }
+function stemToken(token) {
+  for (const suffix of ["ترین", "های", "ها", "ان", "ات", "تر"]) {
+    if (token.length > suffix.length + 2 && token.endsWith(suffix)) return token.slice(0, -suffix.length);
+  }
+  return token;
+}
 function tokens(value) {
-  return normalize(value).split(" ").filter((t) => t.length > 1 && !STOP.has(t));
+  return normalize(value).split(" ").filter((t) => t.length > 1 && !STOP.has(t)).map(stemToken);
 }
 function unique(values) { return [...new Set(values)]; }
 
@@ -181,8 +187,13 @@ function loadEmbeddingIndex() {
   if (!fs.existsSync(file)) return null;
   try {
     const parsed = JSON.parse(fs.readFileSync(file, "utf8"));
-    if (!parsed || !parsed.model || !Array.isArray(parsed.vectors)) return null;
-    const map = new Map(parsed.vectors.filter((v) => v?.id && Array.isArray(v.vector)).map((v) => [v.id, v.vector]));
+    if (!parsed || parsed.schema_version !== 1 || !parsed.model || !Number.isInteger(parsed.dimensions) || parsed.dimensions < 1 || !Array.isArray(parsed.vectors)) return null;
+    const map = new Map();
+    for (const item of parsed.vectors) {
+      if (!item?.id || !Array.isArray(item.vector) || item.vector.length !== parsed.dimensions) continue;
+      if (item.vector.some((value) => !Number.isFinite(Number(value)))) continue;
+      map.set(item.id, item.vector.map(Number));
+    }
     return { model: parsed.model, dimensions: parsed.dimensions, fingerprint: parsed.fingerprint, vectors: map };
   } catch { return null; }
 }
@@ -195,7 +206,7 @@ function embeddingsConfig() {
 }
 function denseReady() {
   const config = embeddingsConfig();
-  return Boolean(EMBEDDINGS && config.base && config.model && EMBEDDINGS.model === config.model && EMBEDDINGS.fingerprint === getCorpusFingerprint());
+  return Boolean(EMBEDDINGS && config.base && config.model && EMBEDDINGS.model === config.model && EMBEDDINGS.fingerprint === getCorpusFingerprint() && EMBEDDINGS.vectors.size >= Math.ceil(RAW.length * 0.95));
 }
 async function embedQuery(query) {
   const config = embeddingsConfig();
@@ -313,7 +324,7 @@ export function getEmbeddingText(chunk) {
   return [chunk.title, (chunk.tags || []).join("، "), chunk.search || "", chunk.text, chunk.evidence_level || "", chunk.not_for || ""].filter(Boolean).join("\n");
 }
 export function getCorpusFingerprint() {
-  return createHash("sha256").update(RAW.map((c) => `${c.id}:${c.title}:${c.text}`).join("\n")).digest("hex");
+  return createHash("sha256").update(JSON.stringify(RAW)).digest("hex");
 }
 export function formatContext(chunks, maxChars = 3200) {
   if (!chunks?.length) return "";
