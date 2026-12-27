@@ -128,7 +128,6 @@ function expandedQueryTerms(query) {
 }
 function allowedByIntent(doc, intent) {
   if (doc.kind === "safety" && !(intent.crisis || intent.medsDx || intent.safetySoft)) return false;
-  if (doc.kind === "skills" && !intent.skillAsk) return false;
   if (intent.crisis && ["clinical", "product", "skills"].includes(doc.kind)) return false;
   if (intent.medsDx && doc.kind === "clinical") return false;
   return true;
