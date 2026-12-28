@@ -26,12 +26,13 @@ function normalizeAnalysis(payload) {
       .slice(0,5).map((x) => {
         const claim = minimizeText(safeString(x.claim,600),600);
         if (!inspectPrivacy(claim).allowed || claim.length < 12) return null;
+        const conflictRationale = minimizeText(safeString(x.conflict_rationale,600),600);
         return {
           claim,confidence:Math.max(0,Math.min(1,Number(x.confidence)||0.3)),
           source_refs:Array.isArray(x.source_refs) ? x.source_refs.map((v)=>safeString(v,300)).filter(Boolean).slice(0,8) : [],
           related_chunk_ids:Array.isArray(x.related_chunk_ids) ? x.related_chunk_ids.map((v)=>safeString(v,100)).filter(Boolean).slice(0,8) : [],
           possible_conflict:x.possible_conflict === true,
-          conflict_rationale:minimizeText(safeString(x.conflict_rationale,600),600),
+          conflict_rationale:inspectPrivacy(conflictRationale).allowed ? conflictRationale : "",
         };
       }).filter(Boolean),
   };
