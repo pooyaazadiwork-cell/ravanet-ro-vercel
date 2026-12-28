@@ -17,12 +17,14 @@ export async function initializeRclsRuntime({ env = process.env,trainingProvider
     return { enabled:false,reason:"identity_hmac_key_missing_or_weak" };
   }
   const tokens = {
-    admin:env.RCLS_ADMIN_TOKEN,
-    clinical_reviewer:env.RCLS_CLINICAL_REVIEW_TOKEN,
-    privacy_reviewer:env.RCLS_PRIVACY_REVIEW_TOKEN,
-    model_owner:env.RCLS_MODEL_OWNER_TOKEN,
+    admin:{token:env.RCLS_ADMIN_TOKEN,reviewerRef:env.RCLS_ADMIN_REF},
+    clinical_reviewer:{token:env.RCLS_CLINICAL_REVIEW_TOKEN,reviewerRef:env.RCLS_CLINICAL_REVIEWER_REF},
+    privacy_reviewer:{token:env.RCLS_PRIVACY_REVIEW_TOKEN,reviewerRef:env.RCLS_PRIVACY_REVIEWER_REF},
+    model_owner:{token:env.RCLS_MODEL_OWNER_TOKEN,reviewerRef:env.RCLS_MODEL_OWNER_REF},
   };
-  if (String(tokens.admin || "").length < 32) return { enabled:false,reason:"admin_token_missing_or_weak" };
+  if (String(tokens.admin.token || "").length < 32 || !tokens.admin.reviewerRef) {
+    return { enabled:false,reason:"admin_token_or_identity_missing" };
+  }
   let pg;
   try { pg = await import("pg"); }
   catch { return { enabled:false,reason:"postgres_driver_unavailable" }; }
