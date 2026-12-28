@@ -33,6 +33,17 @@ export function createPostgresRclsRepository(pool) {
       });
     },
 
+    async consumeAuthNonce({tenantId,nonce,expiresAt}) {
+      return tenantTransaction(tenantId,async (db) => {
+        await db.query("DELETE FROM rcls.auth_nonces WHERE tenant_id=$1 AND expires_at<=now()",[tenantId]);
+        const { rows } = await db.query(
+          "INSERT INTO rcls.auth_nonces(tenant_id,nonce,expires_at) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING RETURNING nonce",
+          [tenantId,nonce,expiresAt],
+        );
+        return rows.length===1;
+      });
+    },
+
     async recordConsent(input) {
       return tenantTransaction(input.tenantId, async (db) => {
         const { rows } = await db.query(
