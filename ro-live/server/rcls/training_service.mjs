@@ -66,8 +66,8 @@ export function createTrainingService(repository,{ encryptionKey = process.env.R
       return repository.reviewTrainingDataset({ ...input,rationale:String(input.rationale).slice(0,2000) });
     },
 
-    async exportApprovedDataset({ datasetId }) {
-      const record = await repository.getApprovedTrainingDataset(datasetId);
+    async exportApprovedDataset({ datasetId,tenantId }) {
+      const record = await repository.getApprovedTrainingDataset(datasetId,tenantId);
       if (!record) throw new Error("dataset_not_approved");
       const content = decryptDataset(record,encryptionKey);
       const digest = createHash("sha256").update(content).digest("hex");
