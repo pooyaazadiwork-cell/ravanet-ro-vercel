@@ -17,7 +17,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
-      - run: node --test ro-live/server/brain.test.mjs
+      - run: node --test ro-live/server/brain.test.mjs ro-live/server/rcls/rcls.test.mjs
+      - run: for file in ro-live/server/rcls/*.mjs ro-live/server/rag/overlay_loader.mjs; do node --check "$file"; done
       - run: node ro-live/server/rag/evaluate.mjs
       - run: node --check ro-live/server/rag/retrieve.mjs
       - run: node --check ro-live/server/rag/export_arvan_kb.mjs
