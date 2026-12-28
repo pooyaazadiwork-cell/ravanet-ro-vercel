@@ -5,6 +5,20 @@ CREATE TABLE IF NOT EXISTS rcls.consent_records (id UUID PRIMARY KEY DEFAULT gen
 CREATE INDEX IF NOT EXISTS consent_lookup_idx ON rcls.consent_records(tenant_id,user_ref_hash,purpose,recorded_at DESC);
 CREATE TABLE IF NOT EXISTS rcls.learning_observations (id UUID PRIMARY KEY DEFAULT gen_random_uuid(), tenant_id UUID NOT NULL, user_ref_hash TEXT, consent_record_id UUID REFERENCES rcls.consent_records(id), observation_type TEXT NOT NULL, minimized_payload JSONB NOT NULL, source_event_hash TEXT, privacy_status TEXT NOT NULL CHECK (privacy_status IN ('pending','passed','blocked','redacted')), analysis_status TEXT NOT NULL DEFAULT 'queued' CHECK (analysis_status IN ('queued','processed','rejected','held')), created_at TIMESTAMPTZ NOT NULL DEFAULT now(), expires_at TIMESTAMPTZ);
 CREATE INDEX IF NOT EXISTS observation_queue_idx ON rcls.learning_observations(analysis_status,privacy_status,created_at);
+
+-- Tenant-scoped raw/minimized observation data is isolated by PostgreSQL RLS.
+ALTER TABLE rcls.consent_records ENABLE ROW LEVEL SECURITY;
+ALTER TABLE rcls.consent_records FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS consent_tenant_isolation ON rcls.consent_records;
+CREATE POLICY consent_tenant_isolation ON rcls.consent_records
+  USING (tenant_id = NULLIF(current_setting('app.tenant_id', true), '')::uuid)
+  WITH CHECK (tenant_id = NULLIF(current_setting('app.tenant_id', true), '')::uuid);
+ALTER TABLE rcls.learning_observations ENABLE ROW LEVEL SECURITY;
+ALTER TABLE rcls.learning_observations FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS observations_tenant_isolation ON rcls.learning_observations;
+CREATE POLICY observations_tenant_isolation ON rcls.learning_observations
+  USING (tenant_id = NULLIF(current_setting('app.tenant_id', true), '')::uuid)
+  WITH CHECK (tenant_id = NULLIF(current_setting('app.tenant_id', true), '')::uuid);
 CREATE TABLE IF NOT EXISTS rcls.knowledge_releases (id UUID PRIMARY KEY DEFAULT gen_random_uuid(), version TEXT NOT NULL UNIQUE, parent_release_id UUID REFERENCES rcls.knowledge_releases(id), manifest JSONB NOT NULL, content_sha256 TEXT NOT NULL, status TEXT NOT NULL CHECK (status IN ('draft','review','approved','active','retired','rejected')), created_by TEXT NOT NULL, approved_by TEXT, clinician_reviewed_by TEXT, created_at TIMESTAMPTZ NOT NULL DEFAULT now(), approved_at TIMESTAMPTZ, activated_at TIMESTAMPTZ);
 CREATE TABLE IF NOT EXISTS rcls.learning_candidates (id UUID PRIMARY KEY DEFAULT gen_random_uuid(), candidate_key TEXT NOT NULL UNIQUE, candidate_type TEXT NOT NULL CHECK (candidate_type IN ('retrieval_gap','behavior_pattern','knowledge_claim','evaluation_case','training_example')), proposed_payload JSONB NOT NULL, provenance JSONB NOT NULL, confidence NUMERIC(5,4), status TEXT NOT NULL DEFAULT 'proposed' CHECK (status IN ('proposed','triage','review','approved','rejected','superseded')), created_at TIMESTAMPTZ NOT NULL DEFAULT now(), created_by TEXT NOT NULL DEFAULT 'system');
 CREATE TABLE IF NOT EXISTS rcls.knowledge_conflicts (id UUID PRIMARY KEY DEFAULT gen_random_uuid(), candidate_id UUID NOT NULL REFERENCES rcls.learning_candidates(id), release_id UUID NOT NULL REFERENCES rcls.knowledge_releases(id), severity TEXT NOT NULL CHECK (severity IN ('info','review','high','critical')), conflict_type TEXT NOT NULL CHECK (conflict_type IN ('possible_conflict','direct_conflict','outdated_source','scope_mismatch','insufficient_evidence')), claim_candidate TEXT NOT NULL, claim_reference TEXT NOT NULL, affected_chunk_ids TEXT[] NOT NULL DEFAULT '{}', source_refs JSONB NOT NULL DEFAULT '[]'::jsonb, rationale TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open','assigned','in_review','resolved_accept_new_version','resolved_reject','unresolved')), created_at TIMESTAMPTZ NOT NULL DEFAULT now(), resolved_at TIMESTAMPTZ);
@@ -18,6 +32,8 @@ CREATE INDEX IF NOT EXISTS audit_object_idx ON rcls.audit_events(object_type,obj
 CREATE OR REPLACE FUNCTION rcls.reject_immutable_mutation() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'RCLS immutable history: create a superseding version instead'; END; $$;
 DROP TRIGGER IF EXISTS immutable_release_history ON rcls.knowledge_releases;
 CREATE TRIGGER immutable_release_history BEFORE UPDATE OR DELETE ON rcls.knowledge_releases FOR EACH ROW EXECUTE FUNCTION rcls.reject_immutable_mutation();
+DROP TRIGGER IF EXISTS immutable_release_events ON rcls.knowledge_release_events;
+CREATE TRIGGER immutable_release_events BEFORE UPDATE OR DELETE ON rcls.knowledge_release_events FOR EACH ROW EXECUTE FUNCTION rcls.reject_immutable_mutation();
 DROP TRIGGER IF EXISTS immutable_audit_history ON rcls.audit_events;
 CREATE TRIGGER immutable_audit_history BEFORE UPDATE OR DELETE ON rcls.audit_events FOR EACH ROW EXECUTE FUNCTION rcls.reject_immutable_mutation();
 COMMIT;
