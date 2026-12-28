@@ -67,7 +67,7 @@ export async function initializeRclsRuntime({ env = process.env,trainingProvider
   return {
     enabled:true,
     analysisMode:analyzer ? "provider_assisted_with_rules_fallback" : "rules_only",
-    handle:createRclsAdminHandler({ repository,service,trainingService,trainingRunService,releaseService,retentionService,tokens }),
+    handle:createRclsAdminHandler({ repository,service,trainingService,trainingRunService,releaseService,retentionService,tokens,allowedOrigins:String(env.RCLS_ADMIN_ORIGINS || "").split(",").map((x)=>x.trim()).filter(Boolean) }),
     service,trainingService,trainingRunService,releaseService,consentService,retentionService,repository,
     async close(){ await pool.end(); },
   };
