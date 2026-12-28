@@ -3,7 +3,7 @@ import { inspectPrivacy,minimizeText } from "./privacy.mjs";
 const SIGNAL_LABELS = {
   user_correction:new Set(["response_misalignment"]),
   explicit_feedback:new Set(["reported_helpful","reported_unhelpful"]),
-  retrieval_gap:new Set(["possible_knowledge_gap"]),
+  retrieval_gap:new Set(["possible_knowledge_gap","possible_gap"]),
   intent_signal:new Set(["explicit_guidance_request"]),
   behavior_pattern:new Set(["possible_recurring_pattern"]),
 };
