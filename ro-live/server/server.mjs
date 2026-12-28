@@ -184,7 +184,10 @@ const server = http.createServer(async (req, res) => {
     }
     if (typeof rclsRuntime.consentHandler !== "function") {
       res.writeHead(503, { "Content-Type": "application/json", "Cache-Control": "no-store" });
-      return res.end(JSON.stringify({ error: "rcls_authentication_bridge_unavailable" }));
+      return res.end(JSON.stringify({
+        error:"rcls_authentication_bridge_unavailable",
+        reason:rclsRuntime.consentBridgeError || "internal_auth_secret_or_custom_verifier_missing",
+      }));
     }
     const handled = await rclsRuntime.consentHandler(req, res);
     if (handled) return;
