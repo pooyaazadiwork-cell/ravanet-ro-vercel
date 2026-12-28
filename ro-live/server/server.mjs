@@ -149,7 +149,13 @@ const server = http.createServer(async (req, res) => {
     res.writeHead(200, { "Content-Type": "application/json" });
     return res.end(JSON.stringify({
       ok: true, phase: "product-ops", llm: Boolean(API_KEY), model: API_KEY ? MODEL : null,
-      streaming: true, safetyLib: true, personModel: true, empathySkills: true, rag: ragStats(), rcls: { enabled: Boolean(rclsRuntime.enabled), reason: rclsRuntime.reason || null, analysisMode: rclsRuntime.analysisMode || "disabled" },
+      streaming: true, safetyLib: true, personModel: true, empathySkills: true, rag: ragStats(), rcls: {
+        enabled:Boolean(rclsRuntime.enabled),reason:rclsRuntime.reason || null,
+        analysisMode:rclsRuntime.analysisMode || "disabled",
+        userApiReady:Boolean(rclsRuntime.consentHandler),
+        trainingEncryptionReady:Boolean(rclsRuntime.trainingEncryptionReady),
+        fineTuningProviderReady:Boolean(rclsRuntime.trainingRunService),
+      },
     }));
   }
 
