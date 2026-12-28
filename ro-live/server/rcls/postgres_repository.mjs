@@ -180,6 +180,17 @@ export function createPostgresRclsRepository(pool) {
       } finally { client.release(); }
     },
 
+    async getActiveReleaseEnvelope() {
+      const { rows } = await pool.query(
+        `SELECT r.id,r.version,r.manifest,r.content_sha256
+         FROM rcls.knowledge_releases r
+         JOIN LATERAL (SELECT status FROM rcls.knowledge_release_events e WHERE e.release_id=r.id ORDER BY created_at DESC LIMIT 1) state ON true
+         WHERE state.status='active' ORDER BY r.created_at DESC LIMIT 1`,
+      );
+      if (!rows[0]) return null;
+      return { manifest:rows[0].manifest,sha256:rows[0].content_sha256,releaseStatus:"active",version:rows[0].version };
+    },
+
     async getReleaseState(releaseId) {
       const { rows } = await pool.query(
         "SELECT status,actor_ref,actor_role FROM rcls.knowledge_release_events WHERE release_id=$1 ORDER BY created_at DESC LIMIT 1",
