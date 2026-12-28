@@ -634,7 +634,7 @@ export function createPostgresRclsRepository(pool) {
            SELECT e.id,e.user_ref_hash,e.encrypted_payload,e.encryption_iv,e.encryption_tag,e.source_ref AS "sourceRef",
                   e.review_status AS "reviewStatus",latest.granted AS "trainingConsent"
            FROM rcls.training_examples e JOIN latest ON latest.user_ref_hash=e.user_ref_hash
-           WHERE e.tenant_id=$1 AND e.review_status='approved' AND latest.granted=true`,
+           WHERE e.tenant_id=$1 AND e.review_status='approved' AND latest.granted=true AND e.expires_at>now() AND e.encrypted_payload IS NOT NULL`,
           [tenantId],
         );
         return rows;
