@@ -5,7 +5,8 @@ import { createKnowledgeReleaseService } from "./knowledge_release_service.mjs";
 import { createConsentService } from "./consent_service.mjs";
 import { createRetentionService } from "./retention_service.mjs";
 import { createRclsAdminHandler } from "./admin_http.mjs";
-import { getKnowledgeChunks } from "../rag/retrieve.mjs";
+import { createOpenAICompatibleRclsAnalyzer } from "./analysis_adapter.mjs";
+import { getKnowledgeChunks, retrieveHybrid } from "../rag/retrieve.mjs";
 
 export async function initializeRclsRuntime({ env = process.env } = {}) {
   if (env.RCLS_ENABLED !== "true") return { enabled:false,reason:"disabled_by_default" };
@@ -31,7 +32,14 @@ export async function initializeRclsRuntime({ env = process.env } = {}) {
     ssl:env.RCLS_PG_SSL === "true" ? { rejectUnauthorized:true } : false,
   });
   const repository = createPostgresRclsRepository(pool);
-  const service = createRclsService({ repository,getKnowledgeChunks,identitySecret:env.RCLS_IDENTITY_HMAC_KEY });
+  const analysisConfigured = Boolean(env.RCLS_ANALYSIS_BASE_URL && env.RCLS_ANALYSIS_MODEL && env.RCLS_ANALYSIS_API_KEY);
+  const analyzer = analysisConfigured ? createOpenAICompatibleRclsAnalyzer({
+    baseUrl:env.RCLS_ANALYSIS_BASE_URL,model:env.RCLS_ANALYSIS_MODEL,apiKey:env.RCLS_ANALYSIS_API_KEY,
+  }) : null;
+  const service = createRclsService({
+    repository,getKnowledgeChunks,identitySecret:env.RCLS_IDENTITY_HMAC_KEY,
+    analyze:analyzer,retrieveKnowledge:(text)=>retrieveHybrid(text,5),
+  });
   const trainingService = createTrainingService(repository,{ encryptionKey:env.RCLS_DATASET_ENCRYPTION_KEY });
   const releaseService = createKnowledgeReleaseService(repository);
   const consentService = createConsentService(repository,{ identitySecret:env.RCLS_IDENTITY_HMAC_KEY });
@@ -46,6 +54,7 @@ export async function initializeRclsRuntime({ env = process.env } = {}) {
   }
   return {
     enabled:true,
+    analysisMode:analyzer ? "provider_assisted_with_rules_fallback" : "rules_only",
     handle:createRclsAdminHandler({ repository,service,trainingService,releaseService,retentionService,tokens }),
     service,trainingService,releaseService,consentService,retentionService,repository,
     async close(){ await pool.end(); },
