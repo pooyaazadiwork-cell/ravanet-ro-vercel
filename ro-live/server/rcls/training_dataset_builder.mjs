@@ -32,7 +32,7 @@ export function buildTrainingDataset({
     accepted.push({
       id:key,userRefHash:String(row.userRefHash),
       messages:[{role:"user",content:input},{role:"assistant",content:output}],
-      split:stableSplit(row.userRefHash),sourceRef:String(row.sourceRef || "human_curated"),
+      split:stableSplit(row.userRefHash),sourceRef:minimizeText(row.sourceRef || "human_curated",300),
     });
   }
   const userSplits = new Map();
