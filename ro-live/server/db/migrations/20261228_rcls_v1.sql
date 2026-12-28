@@ -21,10 +21,11 @@ CREATE TABLE IF NOT EXISTS rcls.learning_observations (
   tenant_id UUID NOT NULL,
   user_ref_hash TEXT NOT NULL,
   consent_record_id UUID NOT NULL REFERENCES rcls.consent_records(id),
-  observation_type TEXT NOT NULL,
+  purpose TEXT NOT NULL DEFAULT 'quality_analysis' CHECK (purpose IN ('quality_analysis')),
+  observation_type TEXT NOT NULL DEFAULT 'conversation',
   minimized_payload JSONB NOT NULL,
   source_event_hash TEXT,
-  privacy_status TEXT NOT NULL CHECK (privacy_status IN ('pending','passed','blocked','redacted')),
+  privacy_status TEXT NOT NULL DEFAULT 'passed' CHECK (privacy_status IN ('pending','passed','blocked','redacted')),
   analysis_status TEXT NOT NULL DEFAULT 'queued' CHECK (analysis_status IN ('queued','processing','processed','rejected','held')),
   attempt_count INTEGER NOT NULL DEFAULT 0,
   processing_started_at TIMESTAMPTZ,
@@ -62,6 +63,8 @@ CREATE INDEX IF NOT EXISTS release_events_latest_idx ON rcls.knowledge_release_e
 
 CREATE TABLE IF NOT EXISTS rcls.learning_candidates (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  tenant_id UUID NOT NULL,
+  user_ref_hash TEXT,
   candidate_key TEXT NOT NULL UNIQUE,
   candidate_type TEXT NOT NULL CHECK (candidate_type IN ('retrieval_gap','behavior_pattern','knowledge_claim','evaluation_case','training_example','user_correction','explicit_feedback','intent_signal','aggregate_pattern')),
   proposed_payload JSONB NOT NULL,
@@ -74,6 +77,8 @@ CREATE TABLE IF NOT EXISTS rcls.learning_candidates (
 
 CREATE TABLE IF NOT EXISTS rcls.knowledge_conflicts (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  tenant_id UUID NOT NULL,
+  user_ref_hash TEXT,
   candidate_id UUID NOT NULL REFERENCES rcls.learning_candidates(id),
   release_id UUID NOT NULL REFERENCES rcls.knowledge_releases(id),
   severity TEXT NOT NULL CHECK (severity IN ('info','review','high','critical')),
