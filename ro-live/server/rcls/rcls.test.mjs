@@ -249,7 +249,7 @@ test("admin reviewer identity comes from the configured role token", async () =>
   const adminToken = "test-admin-token-1234567890-abcdef";
   const clinicalToken = "test-clinical-token-1234567890-xyz";
   const handler = createRclsAdminHandler({
-    repository,service:{},trainingService:{},releaseService:{},retentionService:{},
+    repository,service:{},trainingService:{},releaseService:{},retentionService:{},aggregateService:{},tenantId:TENANT,
     tokens:{
       admin:{token:adminToken,reviewerRef:"admin-identity"},
       clinical_reviewer:{token:clinicalToken,reviewerRef:"clinical-identity"},
