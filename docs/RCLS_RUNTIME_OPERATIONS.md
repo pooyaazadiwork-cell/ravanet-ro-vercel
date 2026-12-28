@@ -61,7 +61,7 @@ All endpoints require `Authorization: Bearer <role-token>`. Tokens are separate 
 
 - `GET /api/admin/rcls/conflicts?status=open`
 - `GET /api/admin/rcls/candidates?status=proposed`\n- `GET /api/admin/rcls/aggregates?windowDays=30&minimumUsers=5`\n- `POST /api/admin/rcls/worker/aggregate` with `{ "windowDays": 30, "minimumUsers": 5 }`
-- `POST /api/admin/rcls/worker/analyze` (empty JSON body)
+- `POST /api/admin/rcls/worker/analyze` with `{ "limit": 3 }` (bounded to 5 observations per call)
 - `POST /api/admin/rcls/worker/retention` (empty JSON body)
 - `POST /api/admin/rcls/conflicts/{id}/decision`
 - `POST /api/admin/rcls/candidates/{id}/decision`
