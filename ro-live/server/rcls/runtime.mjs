@@ -1,12 +1,20 @@
 import { createPostgresRclsRepository } from "./postgres_repository.mjs";
 import { createRclsService } from "./insight_service.mjs";
+import { createTrainingService } from "./training_service.mjs";
+import { createKnowledgeReleaseService } from "./knowledge_release_service.mjs";
 import { createRclsAdminHandler } from "./admin_http.mjs";
 import { getKnowledgeChunks } from "../rag/retrieve.mjs";
 
 export async function initializeRclsRuntime({ env = process.env } = {}) {
   if (env.RCLS_ENABLED !== "true") return { enabled:false,reason:"disabled_by_default" };
   if (!env.DATABASE_URL) return { enabled:false,reason:"database_url_missing" };
-  if (String(env.RCLS_ADMIN_TOKEN || "").length < 32) return { enabled:false,reason:"admin_token_missing_or_weak" };
+  const tokens = {
+    admin:env.RCLS_ADMIN_TOKEN,
+    clinical_reviewer:env.RCLS_CLINICAL_REVIEW_TOKEN,
+    privacy_reviewer:env.RCLS_PRIVACY_REVIEW_TOKEN,
+    model_owner:env.RCLS_MODEL_OWNER_TOKEN,
+  };
+  if (String(tokens.admin || "").length < 32) return { enabled:false,reason:"admin_token_missing_or_weak" };
   let pg;
   try { pg = await import("pg"); }
   catch { return { enabled:false,reason:"postgres_driver_unavailable" }; }
@@ -19,17 +27,19 @@ export async function initializeRclsRuntime({ env = process.env } = {}) {
   });
   const repository = createPostgresRclsRepository(pool);
   const service = createRclsService({ repository,getKnowledgeChunks });
+  const trainingService = createTrainingService(repository,{ encryptionKey:env.RCLS_DATASET_ENCRYPTION_KEY });
+  const releaseService = createKnowledgeReleaseService(repository);
   try {
     await pool.query("SELECT 1 FROM rcls.consent_records LIMIT 0");
+    await pool.query("SELECT 1 FROM rcls.knowledge_release_events LIMIT 0");
   } catch (error) {
     await pool.end();
     return { enabled:false,reason:"schema_not_ready",detail:String(error?.message || error).slice(0,160) };
   }
   return {
     enabled:true,
-    handle:createRclsAdminHandler({ repository,service,adminToken:env.RCLS_ADMIN_TOKEN }),
-    service,
-    repository,
+    handle:createRclsAdminHandler({ repository,service,trainingService,releaseService,tokens }),
+    service,trainingService,releaseService,repository,
     async close(){ await pool.end(); },
   };
 }
