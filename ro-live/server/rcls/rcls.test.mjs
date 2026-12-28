@@ -36,6 +36,8 @@ test("privacy gate excludes crisis and secrets", () => {
 test("minimization removes contact details and location-like text", () => {
   const clean = minimizeText("ایمیل me@example.com و شماره +989121234567، آدرس خیابان آزادی پلاک ۱۲");
   assert.doesNotMatch(clean,/me@example.com|989121234567|خیابان آزادی/);
+  const persianDigits=minimizeText("شماره تماس ۰۹۱۲۱۲۳۴۵۶۷ و آدرس خیابان آزادی پلاک ۱۲");
+  assert.doesNotMatch(persianDigits,/۰۹۱۲۱۲۳۴۵۶۷|09121234567|خیابان آزادی پلاک 12/);
   assert.match(clean,/REDACTED/);
 });
 test("conversation minimization stores only user text and a source hash", () => {
