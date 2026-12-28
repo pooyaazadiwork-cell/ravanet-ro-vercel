@@ -45,7 +45,27 @@ export function createPostgresRclsRepository(pool) {
         );
         if (!input.granted && input.purpose === "quality_analysis") {
           await db.query(
-            "UPDATE rcls.learning_observations SET privacy_status='blocked',analysis_status='rejected',minimized_payload='{}'::jsonb WHERE tenant_id=$1 AND user_ref_hash=$2",
+            `UPDATE rcls.knowledge_conflicts SET status='resolved_reject',claim_candidate='[REDACTED]',
+             claim_reference='[REDACTED]',affected_chunk_ids='{}',source_refs='[]'::jsonb,
+             rationale='Consent revoked; derived evidence redacted',resolved_at=now()
+             WHERE candidate_id IN (
+               SELECT id FROM rcls.learning_candidates
+               WHERE provenance->>'observationId' IN (
+                 SELECT id::text FROM rcls.learning_observations WHERE tenant_id=$1 AND user_ref_hash=$2
+               )
+             )`,
+            [input.tenantId,input.userRefHash],
+          );
+          await db.query(
+            `UPDATE rcls.learning_candidates SET status='rejected',proposed_payload='{"redacted":true}'::jsonb,
+             provenance='{"reason":"consent_revoked"}'::jsonb,confidence=NULL
+             WHERE provenance->>'observationId' IN (
+               SELECT id::text FROM rcls.learning_observations WHERE tenant_id=$1 AND user_ref_hash=$2
+             )`,
+            [input.tenantId,input.userRefHash],
+          );
+          await db.query(
+            "UPDATE rcls.learning_observations SET privacy_status='blocked',analysis_status='rejected',minimized_payload='{}'::jsonb,source_event_hash=NULL WHERE tenant_id=$1 AND user_ref_hash=$2",
             [input.tenantId,input.userRefHash],
           );
         }
