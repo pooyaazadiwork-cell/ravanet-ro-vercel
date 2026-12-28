@@ -18,7 +18,7 @@ export function validateReviewDecision(input) {
   validateCommon(input);
   if (!DECISIONS.has(input?.decision)) throw new TypeError("invalid_review_decision");
   return {
-    conflictId:input.conflictId,reviewerRef:String(input.reviewerRef),reviewerRole:input.reviewerRole,
+    tenantId:input.tenantId,conflictId:input.conflictId,reviewerRef:String(input.reviewerRef),reviewerRole:input.reviewerRole,
     decision:input.decision,rationale:minimizeText(input.rationale,2000),
     evidenceRefs:Array.isArray(input.evidenceRefs) ? input.evidenceRefs.slice(0,20) : [],
   };
@@ -27,7 +27,7 @@ export function validateCandidateDecision(input) {
   validateCommon(input);
   if (!["approve","reject","request_evidence","revise"].includes(input?.decision)) throw new TypeError("invalid_candidate_decision");
   return {
-    candidateId:input.candidateId,reviewerRef:String(input.reviewerRef),reviewerRole:input.reviewerRole,
+    tenantId:input.tenantId,candidateId:input.candidateId,reviewerRef:String(input.reviewerRef),reviewerRole:input.reviewerRole,
     decision:input.decision,rationale:String(input.rationale).slice(0,2000),
     evidenceRefs:Array.isArray(input.evidenceRefs) ? input.evidenceRefs.slice(0,20) : [],
   };
