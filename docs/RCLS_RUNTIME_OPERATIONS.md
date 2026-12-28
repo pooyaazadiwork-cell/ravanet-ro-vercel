@@ -88,13 +88,13 @@ Activation does not edit the existing RAG corpus. Rollback is a new lifecycle ev
 
 ## Training governance
 
-Only human-curated examples with current `model_training` consent enter the training-example table. Each example requires distinct privacy and clinical reviewers. Dataset construction:
+Only human-curated examples with current `model_training` consent enter the training-example table. Individual examples are AES-256-GCM encrypted at rest. Each example requires distinct privacy and clinical reviewers. Dataset construction:
 - excludes examples without current training consent and approval;
 - excludes crisis or possible-secret content;
 - deduplicates examples;
 - splits by user reference to prevent cross-split leakage;
-- requires at least 100 accepted examples by default;
-- encrypts the resulting JSONL with AES-256-GCM before database persistence;
+- requires at least 100 accepted examples from at least 20 distinct users by default, with non-empty train/validation/test splits;
+- encrypts both example payloads and the resulting JSONL with AES-256-GCM before database persistence;
 - requires distinct privacy, clinical, and model-owner approvals before export.
 
 The provider adapter is a contract only. No fine-tuning job is submitted automatically. Confirm that the selected AI provider supports fine-tuning, retention controls, deletion lineage, evaluation and rollback before implementing its adapter.
