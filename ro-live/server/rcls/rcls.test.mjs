@@ -382,9 +382,12 @@ test("RCLS migration and repository schema contracts stay aligned", () => {
   assert.match(sql,/ARRAY\['consent_records','learning_observations','learning_candidates','knowledge_conflicts','training_examples'\]/);
   assert.match(sql,/CREATE POLICY candidates_tenant_isolation/);
   assert.match(sql,/CREATE POLICY conflicts_tenant_isolation/);
+  assert.match(sql,/CREATE POLICY training_datasets_tenant_isolation/);
+  assert.match(sql,/CREATE TABLE IF NOT EXISTS rcls\.training_datasets \([\s\S]*?tenant_id UUID NOT NULL/);
   assert.match(repository,/consent_record_id,purpose,observation_type,minimized_payload,source_event_hash,privacy_status,created_at/);
   assert.match(repository,/INSERT INTO rcls\.learning_candidates \(tenant_id,user_ref_hash,candidate_key/);
   assert.match(repository,/INSERT INTO rcls\.knowledge_conflicts\s+\(tenant_id,user_ref_hash,candidate_id/);
+  assert.match(repository,/INSERT INTO rcls\.training_datasets\(tenant_id,version/);
 });
 
 
