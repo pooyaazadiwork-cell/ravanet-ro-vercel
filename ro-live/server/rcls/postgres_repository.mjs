@@ -513,18 +513,30 @@ export function createPostgresRclsRepository(pool) {
     },
 
     async createTrainingRun(input) {
-      const { rows } = await pool.query(
-        `INSERT INTO rcls.training_runs(dataset_id,provider,base_model,config,status)
-         SELECT id,$2,$3,$4::jsonb,'planned' FROM rcls.training_datasets WHERE id=$1 AND status='approved'
-         RETURNING id,dataset_id,provider,base_model,status,created_at`,
-        [input.datasetId,input.provider,input.baseModel,JSON.stringify(input.config || {})],
-      );
-      if (!rows[0]) throw new Error("approved_training_dataset_required");
-      await pool.query(
-        "INSERT INTO rcls.audit_events(actor_ref,action,object_type,object_id,metadata) VALUES ($1,'training_run_created','training_run',$2,$3::jsonb)",
-        [input.actorRef,rows[0].id,JSON.stringify({ datasetId:input.datasetId,provider:input.provider,baseModel:input.baseModel })],
-      );
-      return rows[0];
+      const client = await pool.connect();
+      try {
+        await client.query("BEGIN");
+        const { rows: datasetRows } = await client.query(
+          "SELECT id FROM rcls.training_datasets WHERE id=$1 AND status='approved' FOR UPDATE",
+          [input.datasetId],
+        );
+        if (!datasetRows[0]) throw new Error("approved_training_dataset_required");
+        const { rows } = await client.query(
+          `INSERT INTO rcls.training_runs(dataset_id,provider,base_model,config,status)
+           VALUES ($1,$2,$3,$4::jsonb,'planned')
+           RETURNING id,dataset_id,provider,base_model,status,created_at`,
+          [input.datasetId,input.provider,input.baseModel,JSON.stringify(input.config || {})],
+        );
+        await client.query(
+          "INSERT INTO rcls.audit_events(actor_ref,action,object_type,object_id,metadata) VALUES ($1,'training_run_created','training_run',$2,$3::jsonb)",
+          [input.actorRef,rows[0].id,JSON.stringify({ datasetId:input.datasetId,provider:input.provider,baseModel:input.baseModel })],
+        );
+        await client.query("COMMIT");
+        return rows[0];
+      } catch (error) {
+        await client.query("ROLLBACK").catch(() => {});
+        throw error;
+      } finally { client.release(); }
     },
 
     async getTrainingRun(id) {
