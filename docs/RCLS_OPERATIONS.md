@@ -17,7 +17,7 @@ All routes require a verified principal belonging to the configured RCLS tenant.
 
 ## Admin API
 
-Admin routes require role-specific Bearer tokens of at least 32 characters. Reviewer identity is taken from server configuration, never from request JSON.
+Admin routes require four role-specific Bearer tokens of at least 32 characters, with unique token values and unique reviewer references. Reviewer identity is taken from server configuration, never from request JSON.
 
 | Route | Allowed role | Purpose |
 |---|---|---|
