@@ -1,0 +1,27 @@
+const ROLES = new Set(["admin","clinical_reviewer","privacy_reviewer","model_owner"]);
+const DECISIONS = new Set(["approve","reject","request_evidence","revise","keep_unresolved"]);
+
+export function validateReviewDecision(input) {
+  if (!ROLES.has(input?.reviewerRole)) throw new TypeError("invalid_reviewer_role");
+  if (!DECISIONS.has(input?.decision)) throw new TypeError("invalid_review_decision");
+  if (!String(input?.reviewerRef || "").trim()) throw new TypeError("reviewer_identity_required");
+  if (String(input?.rationale || "").trim().length < 12) throw new TypeError("review_rationale_too_short");
+  if (["approve","reject"].includes(input.decision) && input.reviewerRole !== "clinical_reviewer" && input.reviewerRole !== "admin") {
+    throw new Error("clinical_or_admin_review_required");
+  }
+  return {
+    conflictId: input.conflictId,
+    reviewerRef: String(input.reviewerRef),
+    reviewerRole: input.reviewerRole,
+    decision: input.decision,
+    rationale: String(input.rationale).slice(0,2000),
+    evidenceRefs: Array.isArray(input.evidenceRefs) ? input.evidenceRefs.slice(0,20) : [],
+  };
+}
+
+export function createAdminQueue(repository) {
+  return {
+    list: (filters) => repository.listAdminQueue(filters),
+    decide: (input) => repository.decideConflict(validateReviewDecision(input)),
+  };
+}
