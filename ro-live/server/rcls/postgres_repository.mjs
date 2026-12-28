@@ -257,7 +257,7 @@ export function createPostgresRclsRepository(pool) {
            SELECT $1,$2,$3::jsonb,$4::jsonb,$5 FROM active_consent
            ON CONFLICT (candidate_key) DO UPDATE SET candidate_key=EXCLUDED.candidate_key
            RETURNING id,candidate_key,status`,
-          [input.candidateKey,input.candidateType,JSON.stringify(input.payload),JSON.stringify(input.provenance),input.payload?.weight ?? null,input.tenantId,input.userRefHash],
+          [input.candidateKey,input.candidateType,JSON.stringify(input.payload),JSON.stringify(input.provenance),input.payload?.weight ?? input.payload?.confidence ?? null,input.tenantId,input.userRefHash],
         );
         if (!rows[0]) { const error = new Error("quality_analysis_consent_required"); error.code = "RCLS_CONSENT_REQUIRED"; throw error; }
         return rows[0];
@@ -283,12 +283,12 @@ export function createPostgresRclsRepository(pool) {
              ORDER BY recorded_at DESC LIMIT 1
            )
            INSERT INTO rcls.knowledge_conflicts
-             (candidate_id,release_id,severity,conflict_type,claim_candidate,claim_reference,affected_chunk_ids,source_refs,rationale)
-           SELECT $3,$4,$5,$6,$7,$8,$9,$10::jsonb,$11
+             (candidate_id,release_id,severity,confidence,conflict_type,claim_candidate,claim_reference,affected_chunk_ids,source_refs,rationale)
+           SELECT $3,$4,$5,$6,$7,$8,$9,$10,$11::jsonb,$12
            FROM active_consent
            JOIN rcls.learning_candidates lc ON lc.id=$3 AND lc.status <> 'rejected'
            RETURNING id,status,severity`,
-          [input.tenantId,input.userRefHash,input.candidateId,input.releaseId,input.severity,input.conflict_type,
+          [input.tenantId,input.userRefHash,input.candidateId,input.releaseId,input.severity,input.confidence ?? null,input.conflict_type,
             input.claim_candidate,input.claim_reference,input.affected_chunk_ids || [],JSON.stringify(input.source_refs || []),input.rationale],
         );
         return rows[0] || null;
