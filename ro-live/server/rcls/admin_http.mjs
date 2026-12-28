@@ -31,7 +31,7 @@ function requireRole(role,allowed) {
   if (!allowed.includes(role)) throw new Error("role_not_authorized_for_action");
 }
 
-export function createRclsAdminHandler({ repository,service,trainingService,releaseService,tokens }) {
+export function createRclsAdminHandler({ repository,service,trainingService,releaseService,retentionService,tokens }) {
   if (!repository || !service || !tokens?.admin || String(tokens.admin).length < 32) throw new Error("rcls_admin_runtime_not_configured");
   const queue = createAdminQueue(repository);
   return async function handle(req,res) {
@@ -43,6 +43,13 @@ export function createRclsAdminHandler({ repository,service,trainingService,rele
       if (req.method === "GET" && url.pathname === "/api/admin/rcls/conflicts") {
         const items = await queue.list({ status:url.searchParams.get("status") || "open",limit:url.searchParams.get("limit") || 50 });
         json(res,200,{ items }); return true;
+      }
+      if (req.method === "POST" && url.pathname === "/api/admin/rcls/worker/retention") {
+        requireRole(role,["admin"]);
+        const body = await readBody(req);
+        if (!body.tenantId) { json(res,400,{ error:"tenant_id_required" }); return true; }
+        const result = await retentionService.purgeExpired({ tenantId:body.tenantId });
+        json(res,200,result); return true;
       }
       if (req.method === "POST" && url.pathname === "/api/admin/rcls/worker/analyze") {
         requireRole(role,["admin","model_owner"]);
