@@ -124,9 +124,22 @@ CREATE TABLE IF NOT EXISTS rcls.training_datasets (
   consent_audit JSONB NOT NULL,
   split_strategy TEXT NOT NULL CHECK (split_strategy IN ('user_disjoint','time_based','other_reviewed')),
   status TEXT NOT NULL CHECK (status IN ('draft','privacy_review','clinical_review','approved','exported','revoked')),
+  encrypted_content BYTEA,
+  encryption_iv BYTEA,
+  encryption_tag BYTEA,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   approved_at TIMESTAMPTZ
 );
+CREATE TABLE IF NOT EXISTS rcls.training_dataset_reviews (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  dataset_id UUID NOT NULL REFERENCES rcls.training_datasets(id),
+  reviewer_ref TEXT NOT NULL,
+  reviewer_role TEXT NOT NULL CHECK (reviewer_role IN ('privacy_reviewer','clinical_reviewer','model_owner')),
+  decision TEXT NOT NULL CHECK (decision IN ('approve','reject')),
+  rationale TEXT NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS training_dataset_reviews_idx ON rcls.training_dataset_reviews(dataset_id,reviewer_role,created_at DESC);
 CREATE TABLE IF NOT EXISTS rcls.training_runs (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   dataset_id UUID NOT NULL REFERENCES rcls.training_datasets(id),
