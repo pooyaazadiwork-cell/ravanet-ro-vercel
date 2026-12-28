@@ -1,55 +1,86 @@
 import { requireConsent } from "./consent.mjs";
-import { minimizeConversation } from "./privacy.mjs";
+import { minimizeConversation, sha256 } from "./privacy.mjs";
 import { extractInteractionSignals } from "./insight_extractor.mjs";
 import { compareCandidateToRag } from "./contradiction_detector.mjs";
 import { hashUserReference } from "./identity.mjs";
 
-export function createRclsService({ repository, getKnowledgeChunks, identitySecret = process.env.RCLS_IDENTITY_HMAC_KEY, clock = () => new Date() }) {
+export function createRclsService({
+  repository,getKnowledgeChunks,identitySecret = process.env.RCLS_IDENTITY_HMAC_KEY,
+  analyze = null,retrieveKnowledge = async () => getKnowledgeChunks().slice(0,5),
+  clock = () => new Date(),
+}) {
   if (!repository) throw new TypeError("rcls_repository_required");
   return {
-    async capture({ tenantId, userRefHash, purpose = "quality_analysis", event }) {
+    async captureForSubject({ tenantId,authenticatedSubjectId,event }) {
+      const userRefHash = hashUserReference({ tenantId,subjectId:authenticatedSubjectId,secret:identitySecret });
+      return this.capture({ tenantId,userRefHash,purpose:"quality_analysis",event });
+    },
+    async capture({ tenantId,userRefHash,purpose = "quality_analysis",event }) {
       if (purpose !== "quality_analysis") throw new Error("capture_pipeline_only_accepts_quality_analysis_consent");
-      await requireConsent(repository, { tenantId, userRefHash }, purpose);
+      await requireConsent(repository,{ tenantId,userRefHash },purpose);
       const minimized = minimizeConversation(event);
-      if (!minimized.allowed) return { accepted: false, reason: minimized.reason };
+      if (!minimized.allowed) return { accepted:false,reason:minimized.reason };
       const observation = await repository.insertObservation({
-        tenantId, userRefHash, purpose, payload: minimized.payload,
-        sourceEventHash: minimized.payload.source_hash, createdAt: clock().toISOString(),
+        tenantId,userRefHash,purpose,payload:minimized.payload,
+        sourceEventHash:minimized.payload.source_hash,createdAt:clock().toISOString(),
       });
-      return { accepted: true, observationId: observation.id };
+      return { accepted:true,observationId:observation.id };
     },
 
     async analyzeNext({ tenantId }) {
       const observation = await repository.claimNextObservation(tenantId);
-      if (!observation) return { processed: false, reason: "queue_empty" };
+      if (!observation) return { processed:false,reason:"queue_empty" };
       try {
-        await requireConsent(repository, { tenantId, userRefHash: observation.user_ref_hash }, "quality_analysis");
-        const signals = extractInteractionSignals(observation.minimized_payload);
+        await requireConsent(repository,{ tenantId,userRefHash:observation.user_ref_hash },"quality_analysis");
+        const ragHits = await retrieveKnowledge(observation.minimized_payload.text);
+        let modelAnalysis = { signals:[],claims:[] };
+        let modelAnalysisFailed = false;
+        if (analyze) {
+          try { modelAnalysis = await analyze(observation.minimized_payload,ragHits); }
+          catch { modelAnalysisFailed = true; }
+        }
+        const fallbackSignals = extractInteractionSignals(observation.minimized_payload);
+        const signalMap = new Map();
+        for (const signal of [...fallbackSignals,...(modelAnalysis.signals || [])]) {
+          const key = signal.type + ":" + signal.label;
+          if (!signalMap.has(key)) signalMap.set(key,{
+            ...signal,evidence_hash:signal.evidence_hash || sha256(observation.minimized_payload.text),
+          });
+        }
         const candidates = [];
-        for (const signal of signals) {
+        for (const signal of signalMap.values()) {
           const candidate = await repository.upsertCandidate({
-            candidateKey: [observation.id, signal.type, signal.label].join(":"),
-            candidateType: signal.type === "retrieval_gap" ? "retrieval_gap" : "behavior_pattern",
-            payload: signal,
-            provenance: { observationId: observation.id, extractor: "rcls_rules_v1" },
+            candidateKey:[observation.id,signal.type,signal.label].join(":"),
+            candidateType:signal.type,
+            payload:signal,
+            provenance:{ observationId:observation.id,extractor:analyze && !modelAnalysisFailed ? "rcls_hybrid_v1" : "rcls_rules_v1" },
           });
           candidates.push(candidate);
-          if (signal.type === "retrieval_gap") {
-            const comparison = compareCandidateToRag({
-              claim: signal.label + " " + observation.minimized_payload.text,
-            }, getKnowledgeChunks());
-            const releaseId = await repository.getActiveReleaseId();
-            if (releaseId) for (const conflict of comparison.conflicts) {
-              await repository.createConflict({ candidateId: candidate.id, releaseId, ...conflict });
-            }
+        }
+        const releaseId = await repository.getActiveReleaseId();
+        for (const proposed of modelAnalysis.claims || []) {
+          const candidate = await repository.upsertCandidate({
+            candidateKey:[observation.id,"knowledge_claim",sha256(proposed.claim)].join(":"),
+            candidateType:"knowledge_claim",
+            payload:{ ...proposed,reviewStatus:"proposed",notClinicalTruth:true },
+            provenance:{ observationId:observation.id,extractor:"rcls_model_analysis",requiresHumanReview:true },
+          });
+          candidates.push(candidate);
+          const comparison = compareCandidateToRag({ claim:proposed.claim },ragHits);
+          if (releaseId) for (const conflict of comparison.conflicts) {
+            await repository.createConflict({
+              candidateId:candidate.id,releaseId,
+              ...conflict,
+              source_refs:proposed.source_refs || [],
+            });
           }
         }
-        await repository.finishObservation(observation.id, tenantId, "processed");
-        return { processed: true, candidates: candidates.length };
+        await repository.finishObservation(observation.id,tenantId,"processed");
+        return { processed:true,candidates:candidates.length,modelAnalysis:analyze && !modelAnalysisFailed ? "used" : "rules_fallback" };
       } catch (error) {
         const revoked = error?.code === "RCLS_CONSENT_REQUIRED";
-        await repository.finishObservation(observation.id, tenantId, revoked ? "rejected" : "held");
-        if (revoked) return { processed: false, reason: "consent_revoked" };
+        await repository.finishObservation(observation.id,tenantId,revoked ? "rejected" : "held");
+        if (revoked) return { processed:false,reason:"consent_revoked" };
         throw error;
       }
     },
