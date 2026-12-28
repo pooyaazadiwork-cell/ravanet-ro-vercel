@@ -15,10 +15,10 @@ Enable RCLS only after schema and secrets are configured:
 - `RCLS_ENABLED=true`
 - `DATABASE_URL`: dedicated PostgreSQL connection string for the RCLS service.
 - `RCLS_IDENTITY_HMAC_KEY`: base64-encoded random 32-byte key. Used to create tenant-scoped pseudonymous user references from an authenticated subject.
-- `RCLS_ADMIN_TOKEN`: at least 32 random characters.
-- `RCLS_CLINICAL_REVIEW_TOKEN`: separate credential for clinical reviewers.
-- `RCLS_PRIVACY_REVIEW_TOKEN`: separate credential for privacy reviewers.
-- `RCLS_MODEL_OWNER_TOKEN`: separate credential for model owners.
+- `RCLS_ADMIN_TOKEN`: at least 32 random characters, paired with `RCLS_ADMIN_REF` (server-assigned reviewer identity).
+- `RCLS_CLINICAL_REVIEW_TOKEN` and `RCLS_CLINICAL_REVIEWER_REF`: separate credential and server-bound identity for clinical reviewers.
+- `RCLS_PRIVACY_REVIEW_TOKEN` and `RCLS_PRIVACY_REVIEWER_REF`: separate credential and server-bound identity for privacy reviewers.
+- `RCLS_MODEL_OWNER_TOKEN` and `RCLS_MODEL_OWNER_REF`: separate credential and server-bound identity for model owners.
 - `RCLS_DATASET_ENCRYPTION_KEY`: base64-encoded random 32-byte key. Required to build an eligible encrypted fine-tuning dataset.
 - `RCLS_PG_SSL=true` only when the Liara PostgreSQL endpoint requires TLS and its certificate chain is trusted.
 
@@ -57,7 +57,7 @@ Consent revocation is append-only. It blocks and redacts queued quality observat
 
 ## Protected admin endpoints
 
-All endpoints require `Authorization: Bearer <role-token>`. Tokens are separate by role and must not be sent to the browser.
+All endpoints require `Authorization: Bearer <role-token>`. Tokens are separate by role and must not be sent to the browser. Reviewer identities are bound to server-side token configuration; client-supplied reviewer names are ignored. Provision distinct human identities for privacy, clinical and model-owner approvals.
 
 - `GET /api/admin/rcls/conflicts?status=open`
 - `GET /api/admin/rcls/candidates?status=proposed`
