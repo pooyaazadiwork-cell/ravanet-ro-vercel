@@ -16,6 +16,9 @@ import { createRclsService } from "./insight_service.mjs";
 import { validateReviewDecision } from "./admin_queue.mjs";
 import { loadApprovedOverlayChunks } from "../rag/overlay_loader.mjs";
 import { createHash } from "node:crypto";
+import { createTrainingService } from "./training_service.mjs";
+import { createConsentService } from "./consent_service.mjs";
+import { createKnowledgeReleaseService } from "./knowledge_release_service.mjs";
 
 const KEY = Buffer.alloc(32,7).toString("base64");
 const TENANT = "10000000-0000-4000-8000-000000000001";
@@ -132,6 +135,78 @@ test("provider analyzer sends only minimized event and bounded RAG evidence", as
     assert.match(sent,/minimized user content/);
     assert.doesNotMatch(sent,/raw_history|user_id|phone_number/);
   } finally { globalThis.fetch = originalFetch; }
+});
+test("consent service hashes authenticated subjects before persistence", async () => {
+  let recorded = null;
+  const repository = {
+    recordConsent:async(input)=>{recorded=input;return {id:"consent-1"};},
+    listConsent:async()=>[],
+  };
+  const service = createConsentService(repository,{identitySecret:KEY});
+  const result = await service.record({
+    tenantId:TENANT,authenticatedSubjectId:"auth-user-42",purpose:"quality_analysis",
+    granted:true,policyVersion:"privacy-v1",
+  });
+  assert.equal(result.id,"consent-1");
+  assert.equal(recorded.purpose,"quality_analysis");
+  assert.equal(recorded.userRefHash,hashUserReference({tenantId:TENANT,subjectId:"auth-user-42",secret:KEY}));
+  assert.notEqual(recorded.userRefHash,"auth-user-42");
+});
+test("knowledge release service rejects unregistered evidence references", async () => {
+  const repository = {
+    getActiveReleaseId:async()=>"parent-id",
+    getReleaseVersion:async()=>"rcls-knowledge-v1.0.0",
+    createKnowledgeRelease:async(input)=>input,
+  };
+  const service = createKnowledgeReleaseService(repository,{getKnownSourceIds:()=>["NICE-1"]});
+  await assert.rejects(()=>service.draft({
+    version:"rcls-knowledge-v1.1.0",
+    entries:[{id:"entry",title:"A title",content:"Reviewed content",sourceRefs:["UNKNOWN"],evidenceScope:"guideline"}],
+    reviewer:{ref:"clinical-1",role:"clinical_reviewer"},
+    rationale:"A source-backed and independently reviewed change.",
+  }),/unknown_source_reference/);
+  const draft = await service.draft({
+    version:"rcls-knowledge-v1.1.0",
+    entries:[{id:"entry",title:"A title",content:"Reviewed content",sourceRefs:["NICE-1"],evidenceScope:"guideline"}],
+    reviewer:{ref:"clinical-1",role:"clinical_reviewer"},
+    rationale:"A source-backed and independently reviewed change.",
+  });
+  assert.equal(draft.parentReleaseId,"parent-id");
+  assert.equal(draft.manifest.parentVersion,"rcls-knowledge-v1.0.0");
+});
+test("training service encrypts example records and only exports approved encrypted datasets", async () => {
+  const rows = [];
+  for (let i=0;i<60;i++) for (let j=0;j<2;j++) {
+    const encrypted = encryptDataset(JSON.stringify({
+      input:"I feel stressed at work and need support "+j,
+      output:"Try one small practical step and review how it felt "+j,
+    }),KEY);
+    rows.push({
+      id:"ex-"+i+"-"+j,user_ref_hash:"user-"+i,sourceRef:"curated",
+      reviewStatus:"approved",trainingConsent:true,
+      encrypted_payload:encrypted.ciphertext,encryption_iv:encrypted.iv,encryption_tag:encrypted.tag,
+    });
+  }
+  let saved = null;
+  const repository = {
+    listApprovedTrainingExamples:async()=>rows,
+    saveTrainingDataset:async(input)=>{
+      saved={id:"dataset-1",version:input.version,status:"draft",content_sha256:input.contentSha256,
+        encrypted_content:input.encrypted.ciphertext,encryption_iv:input.encrypted.iv,encryption_tag:input.encrypted.tag,
+        manifest:input.manifest};
+      return {id:saved.id};
+    },
+    getApprovedTrainingDataset:async()=>({...saved,status:"approved"}),
+  };
+  const service = createTrainingService(repository,{encryptionKey:KEY});
+  const built = await service.buildDataset({tenantId:TENANT,version:"dataset-v1",policyVersion:"policy-v1"});
+  assert.equal(built.eligible,true);
+  assert.equal(built.manifest.counts.uniqueUsers,60);
+  assert.equal(saved.encrypted_content.length>0,true);
+  const exported = await service.exportApprovedDataset({datasetId:"dataset-1"});
+  assert.equal(exported.version,"dataset-v1");
+  assert.match(exported.content,/\n/);
+  assert.equal(exported.contentSha256,saved.content_sha256);
 });
 test("RCLS capture requires consent and never stores a crisis event", async () => {
   let inserted = 0;
