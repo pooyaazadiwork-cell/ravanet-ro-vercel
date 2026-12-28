@@ -50,6 +50,10 @@ export function createTrainingRunService({ repository,trainingService,providerAd
     async sync({ runId,actorRef }) {
       const run = await repository.getTrainingRun(runId);
       if (!run) throw new Error("training_run_not_found");
+      if (run.status === "blocked" && run.artifact_ref && typeof providerAdapter.cancel === "function") {
+        await providerAdapter.cancel(run.artifact_ref).catch(()=>{});
+        return run;
+      }
       if (!run.artifact_ref || ["completed","failed","cancelled","blocked"].includes(run.status)) return run;
       const job = await providerAdapter.getJob(run.artifact_ref);
       return repository.updateTrainingRun({
