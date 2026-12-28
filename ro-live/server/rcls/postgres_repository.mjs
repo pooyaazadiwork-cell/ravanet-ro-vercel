@@ -36,6 +36,10 @@ export function createPostgresRclsRepository(pool) {
           "INSERT INTO rcls.consent_records (tenant_id,user_ref_hash,purpose,granted,policy_version) VALUES ($1,$2,$3,$4,$5) RETURNING id,purpose,granted,recorded_at",
           [input.tenantId,input.userRefHash,input.purpose,input.granted,input.policyVersion],
         );
+        await db.query(
+          "INSERT INTO rcls.audit_events(actor_ref,action,object_type,object_id,metadata) VALUES ($1,'consent_recorded','consent',$2,$3::jsonb)",
+          ["user:"+input.userRefHash,rows[0].id,JSON.stringify({ purpose: input.purpose, granted: input.granted, policyVersion: input.policyVersion })],
+        );
         return rows[0];
       });
     },
@@ -65,15 +69,28 @@ export function createPostgresRclsRepository(pool) {
 
     async claimNextObservation(tenantId) {
       return tenantTransaction(tenantId, async (db) => {
+        await db.query(
+          `UPDATE rcls.learning_observations SET analysis_status='queued',processing_started_at=NULL
+           WHERE tenant_id=$1 AND analysis_status='processing' AND processing_started_at < now() - interval '15 minutes' AND attempt_count < 3`,
+          [tenantId],
+        );
+        await db.query(
+          `UPDATE rcls.learning_observations SET analysis_status='held'
+           WHERE tenant_id=$1 AND analysis_status='processing' AND processing_started_at < now() - interval '15 minutes' AND attempt_count >= 3`,
+          [tenantId],
+        );
         const { rows } = await db.query(
           `SELECT id,tenant_id,user_ref_hash,minimized_payload,consent_record_id
            FROM rcls.learning_observations
-           WHERE tenant_id=$1 AND analysis_status='queued' AND privacy_status='passed'
+           WHERE tenant_id=$1 AND analysis_status='queued' AND privacy_status='passed' AND expires_at > now()
            ORDER BY created_at FOR UPDATE SKIP LOCKED LIMIT 1`,
           [tenantId],
         );
         if (!rows[0]) return null;
-        await db.query("UPDATE rcls.learning_observations SET analysis_status='processing' WHERE id=$1", [rows[0].id]);
+        await db.query(
+          "UPDATE rcls.learning_observations SET analysis_status='processing',processing_started_at=now(),attempt_count=attempt_count+1 WHERE id=$1",
+          [rows[0].id],
+        );
         return rows[0];
       });
     },
@@ -82,7 +99,7 @@ export function createPostgresRclsRepository(pool) {
       if (!["processed","rejected","held"].includes(status)) throw new TypeError("invalid_observation_status");
       return tenantTransaction(tenantId, async (db) => {
         const { rows } = await db.query(
-          "UPDATE rcls.learning_observations SET analysis_status=$3 WHERE id=$1 AND tenant_id=$2 RETURNING id",
+          "UPDATE rcls.learning_observations SET analysis_status=$3,processing_started_at=NULL WHERE id=$1 AND tenant_id=$2 RETURNING id",
           [id,tenantId,status],
         );
         if (!rows[0]) throw new Error("observation_not_found");
@@ -151,12 +168,108 @@ export function createPostgresRclsRepository(pool) {
           : input.decision === "reject" ? "resolved_reject"
           : input.decision === "keep_unresolved" ? "unresolved" : "in_review";
         await client.query("UPDATE rcls.knowledge_conflicts SET status=$2,resolved_at=CASE WHEN $2 IN ('resolved_accept_new_version','resolved_reject') THEN now() ELSE NULL END WHERE id=$1", [input.conflictId,status]);
+        await client.query(
+          "INSERT INTO rcls.audit_events(actor_ref,action,object_type,object_id,metadata) VALUES ($1,'conflict_reviewed','knowledge_conflict',$2,$3::jsonb)",
+          [input.reviewerRef,input.conflictId,JSON.stringify({ role: input.reviewerRole, decision: input.decision })],
+        );
         await client.query("COMMIT");
         return { decisionId: decisionRows[0].id, status };
       } catch (error) {
         await client.query("ROLLBACK").catch(() => {});
         throw error;
       } finally { client.release(); }
+    },
+
+    async getReleaseState(releaseId) {
+      const { rows } = await pool.query(
+        "SELECT status,actor_ref,actor_role FROM rcls.knowledge_release_events WHERE release_id=$1 ORDER BY created_at DESC LIMIT 1",
+        [releaseId],
+      );
+      return rows[0] || null;
+    },
+
+    async createKnowledgeRelease({ version,parentReleaseId,manifest,sha256,actorRef }) {
+      const client = await pool.connect();
+      try {
+        await client.query("BEGIN");
+        const { rows } = await client.query(
+          "INSERT INTO rcls.knowledge_releases(version,parent_release_id,manifest,content_sha256,status,created_by) VALUES ($1,$2,$3::jsonb,$4,'draft',$5) RETURNING id,version",
+          [version,parentReleaseId,JSON.stringify(manifest),sha256,actorRef],
+        );
+        await client.query(
+          "INSERT INTO rcls.knowledge_release_events(release_id,status,actor_ref,actor_role,rationale) VALUES ($1,'draft',$2,'system','Created immutable release manifest')",
+          [rows[0].id,actorRef],
+        );
+        await client.query(
+          "INSERT INTO rcls.audit_events(actor_ref,action,object_type,object_id,after_hash) VALUES ($1,'knowledge_release_created','knowledge_release',$2,$3)",
+          [actorRef,rows[0].id,sha256],
+        );
+        await client.query("COMMIT");
+        return rows[0];
+      } catch (error) {
+        await client.query("ROLLBACK").catch(() => {});
+        throw error;
+      } finally { client.release(); }
+    },
+
+    async appendReleaseEvent({ releaseId,status,actorRef,actorRole,rationale }) {
+      const client = await pool.connect();
+      try {
+        await client.query("BEGIN");
+        const { rows } = await client.query(
+          "SELECT status FROM rcls.knowledge_release_events WHERE release_id=$1 ORDER BY created_at DESC LIMIT 1 FOR UPDATE",
+          [releaseId],
+        );
+        if (!rows[0]) throw new Error("release_not_found");
+        await client.query(
+          "INSERT INTO rcls.knowledge_release_events(release_id,status,actor_ref,actor_role,rationale) VALUES ($1,$2,$3,$4,$5)",
+          [releaseId,status,actorRef,actorRole,rationale],
+        );
+        await client.query(
+          "INSERT INTO rcls.audit_events(actor_ref,action,object_type,object_id,metadata) VALUES ($1,'knowledge_release_transition','knowledge_release',$2,$3::jsonb)",
+          [actorRef,releaseId,JSON.stringify({ from: rows[0].status, to: status, role: actorRole })],
+        );
+        await client.query("COMMIT");
+        return { releaseId,status };
+      } catch (error) {
+        await client.query("ROLLBACK").catch(() => {});
+        throw error;
+      } finally { client.release(); }
+    },
+
+    async addTrainingExample(input) {
+      return tenantTransaction(input.tenantId, async (db) => {
+        const { rows } = await db.query(
+          `WITH consent AS (
+             SELECT id FROM rcls.consent_records
+             WHERE tenant_id=$1 AND user_ref_hash=$2 AND purpose='model_training' AND granted=true AND revoked_at IS NULL
+             ORDER BY recorded_at DESC LIMIT 1
+           )
+           INSERT INTO rcls.training_examples(tenant_id,user_ref_hash,consent_record_id,input_text,output_text,source_ref)
+           SELECT $1,$2,consent.id,$3,$4,$5 FROM consent RETURNING id,review_status`,
+          [input.tenantId,input.userRefHash,input.inputText,input.outputText,input.sourceRef],
+        );
+        if (!rows[0]) { const error = new Error("training_consent_required"); error.code = "RCLS_CONSENT_REQUIRED"; throw error; }
+        return rows[0];
+      });
+    },
+
+    async listApprovedTrainingExamples(tenantId) {
+      return tenantTransaction(tenantId, async (db) => {
+        const { rows } = await db.query(
+          `WITH latest AS (
+             SELECT DISTINCT ON (user_ref_hash) user_ref_hash,granted,purpose
+             FROM rcls.consent_records WHERE tenant_id=$1 AND purpose='model_training'
+             ORDER BY user_ref_hash,recorded_at DESC
+           )
+           SELECT e.id,e.user_ref_hash,e.input_text AS input,e.output_text AS output,e.source_ref AS "sourceRef",
+                  e.review_status AS "reviewStatus",latest.granted AS "trainingConsent"
+           FROM rcls.training_examples e JOIN latest ON latest.user_ref_hash=e.user_ref_hash
+           WHERE e.tenant_id=$1 AND e.review_status='approved' AND latest.granted=true`,
+          [tenantId],
+        );
+        return rows;
+      });
     },
   };
 }
