@@ -32,7 +32,8 @@ export function signRclsRequest({
   if(key.length<32) throw new TypeError("rcls_internal_auth_secret_must_be_32_bytes");
   if(!nonce || !tenantId || !subjectId) throw new TypeError("rcls_signed_identity_fields_required");
   const raw=bodyBuffer(body);
-  const path=new URL(url,"http://localhost").pathname;
+  const parsedUrl=new URL(url,"http://localhost");
+  const path=parsedUrl.pathname+parsedUrl.search;
   const bodyHash=createHash("sha256").update(raw).digest("hex");
   const signature=hmacSignature(key,{method,path,timestamp,nonce,tenantId,subjectId,bodyHash});
   return {
@@ -69,7 +70,8 @@ export function createRclsHmacPrincipalVerifier({
       throw new Error("authentication_required");
     }
     const raw=await requestBody(req);
-    const path=new URL(req.url,"http://localhost").pathname;
+    const parsedUrl=new URL(req.url,"http://localhost");
+    const path=parsedUrl.pathname+parsedUrl.search;
     const bodyHash=createHash("sha256").update(raw).digest("hex");
     const expected=Buffer.from(hmacSignature(key,{
       method:req.method,path,timestamp:timestampText,nonce,tenantId:signedTenant,subjectId,bodyHash,
