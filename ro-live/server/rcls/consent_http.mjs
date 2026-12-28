@@ -82,7 +82,7 @@ export function createConsentHttpHandler({
           tenantId,subjectId:principal.authenticatedSubjectId,secret:identitySecret,
         });
         const result=await trainingService.submitCuratedExample({
-          tenantId,userRefHash,input:body.input,output:body.output,sourceRef:body.sourceRef || "user_submitted",
+          tenantId,userRefHash,input:body.input,output:body.output,sourceRef:"user_submitted",
         });
         respond(res,result.accepted?202:200,result); return true;
       }
