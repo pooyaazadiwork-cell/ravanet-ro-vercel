@@ -416,3 +416,37 @@ test("user RCLS routes reject client-supplied identity without trusted auth cont
   assert.equal(res.status,401);
   assert.equal(res.payload.error,"authenticated_subject_required");
 });
+
+test("training review queue decrypts only repository-approved pending records", async () => {
+  const encrypted=encryptDataset(JSON.stringify({input:"User asks for practical support",output:"Offer one small next step"}),KEY);
+  const service=createTrainingService({
+    listPendingTrainingExamples:async()=>[{
+      id:"pending-1",source_ref:"user_submitted",created_at:"2026-12-28",
+      review_status:"pending",encrypted_payload:encrypted.ciphertext,
+      encryption_iv:encrypted.iv,encryption_tag:encrypted.tag,
+    }],
+  },{encryptionKey:KEY});
+  const items=await service.listPendingExamples({tenantId:TENANT});
+  assert.equal(items.length,1);
+  assert.equal(items[0].input,"User asks for practical support");
+  assert.equal(items[0].output,"Offer one small next step");
+  assert.equal(items[0].reviewStatus,"pending");
+});
+test("training example submission hashes the authenticated subject before storage", async () => {
+  let submitted=null;
+  const handler=createRclsUserHandler({
+    tenantId:TENANT,identitySecret:KEY,
+    resolveAuthenticatedSubject:()=>({tenantId:TENANT,subjectId:"auth-user-99"}),
+    consentService:{record:async()=>({}),status:async()=>[]},
+    service:{captureForSubject:async()=>({accepted:true})},
+    trainingService:{submitCuratedExample:async(input)=>{submitted=input;return {accepted:true,id:"example-1"};}},
+  });
+  const req={method:"POST",url:"/api/rcls/training-example",headers:{},async *[Symbol.asyncIterator](){yield Buffer.from(JSON.stringify({
+    input:"User asks for help with anxiety",output:"Let's choose one manageable action",user_id:"spoofed",
+  }));}};
+  const res={status:0,payload:null,writeHead(status){this.status=status;},end(value){this.payload=JSON.parse(value);}};
+  await handler(req,res);
+  assert.equal(res.status,202);
+  assert.equal(submitted.userRefHash,hashUserReference({tenantId:TENANT,subjectId:"auth-user-99",secret:KEY}));
+  assert.notEqual(submitted.userRefHash,"spoofed");
+});
