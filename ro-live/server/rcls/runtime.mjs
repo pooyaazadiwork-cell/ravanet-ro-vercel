@@ -52,6 +52,12 @@ export async function initializeRclsRuntime({
     repository,getKnowledgeChunks,identitySecret:env.RCLS_IDENTITY_HMAC_KEY,
     analyze:analyzer,retrieveKnowledge:(text)=>retrieveHybrid(text,5),
   });
+  const trainingEncryptionReady=Buffer.from(String(env.RCLS_DATASET_ENCRYPTION_KEY || ""),"base64").length===32;
+  const requireTrainingEncryption=()=>{
+    if(!trainingEncryptionReady) {
+      const error=new Error("rcls_training_encryption_key_missing");error.code="RCLS_ENCRYPTION_KEY_MISSING";throw error;
+    }
+  };
   const coreTraining = createTrainingService(repository,{encryptionKey:env.RCLS_DATASET_ENCRYPTION_KEY});
   const releaseService = createKnowledgeReleaseService(repository,{getKnownSourceIds:()=>getKnowledgeSources().map((source)=>source.id)});
   const coreConsent = createConsentService(repository,{identitySecret:env.RCLS_IDENTITY_HMAC_KEY});
@@ -85,12 +91,12 @@ export async function initializeRclsRuntime({
     status(input){assertTenant(input.tenantId);return coreConsent.status(input);},
   };
   const trainingService = {
-    submitCuratedExample(input){assertTenant(input.tenantId);return coreTraining.submitCuratedExample(input);},
+    submitCuratedExample(input){assertTenant(input.tenantId);requireTrainingEncryption();return coreTraining.submitCuratedExample(input);},
     reviewExample(input){assertTenant(input.tenantId);return coreTraining.reviewExample(input);},
-    listPendingExamples(input){assertTenant(input.tenantId);return coreTraining.listPendingExamples(input);},
-    buildDataset(input){assertTenant(input.tenantId);return coreTraining.buildDataset(input);},
+    listPendingExamples(input){assertTenant(input.tenantId);requireTrainingEncryption();return coreTraining.listPendingExamples(input);},
+    buildDataset(input){assertTenant(input.tenantId);requireTrainingEncryption();return coreTraining.buildDataset(input);},
     reviewDataset(input){assertTenant(input.tenantId);return coreTraining.reviewDataset(input);},
-    exportApprovedDataset(input){assertTenant(input.tenantId);return coreTraining.exportApprovedDataset(input);},
+    exportApprovedDataset(input){assertTenant(input.tenantId);requireTrainingEncryption();return coreTraining.exportApprovedDataset(input);},
   };
   const consentHandler = typeof verifyPrincipal === "function"
     ? createConsentHttpHandler({
@@ -137,7 +143,7 @@ export async function initializeRclsRuntime({
     return {enabled:false,reason:"schema_not_ready",detail:String(error?.message || error).slice(0,160)};
   }
   return {
-    enabled:true,tenantId,analysisMode:analyzer ? "provider_assisted_with_rules_fallback" : "rules_only",
+    enabled:true,tenantId,trainingEncryptionReady,analysisMode:analyzer ? "provider_assisted_with_rules_fallback" : "rules_only",
     handle:createRclsAdminHandler({
       repository,service,trainingService,trainingRunService,releaseService,retentionService,aggregateService,
       tokens,tenantId,allowedOrigins:String(env.RCLS_ADMIN_ORIGINS || "").split(",").map((x)=>x.trim()).filter(Boolean),
