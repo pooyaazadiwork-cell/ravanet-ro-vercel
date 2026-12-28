@@ -1,4 +1,5 @@
 import { buildKnowledgeRelease, assertReleaseTransition } from "./knowledge_releases.mjs";
+import { minimizeText } from "./privacy.mjs";
 
 export function createKnowledgeReleaseService(repository,{ getKnownSourceIds = () => [] } = {}) {
   return {
@@ -22,7 +23,7 @@ export function createKnowledgeReleaseService(repository,{ getKnownSourceIds = (
       if (!current) throw new Error("release_not_found");
       assertReleaseTransition({ from:current.status,to,actorRole });
       if (!String(rationale || "").trim()) throw new TypeError("transition_rationale_required");
-      return repository.appendReleaseEvent({ releaseId,status:to,actorRef,actorRole,rationale:String(rationale).slice(0,2000) });
+      return repository.appendReleaseEvent({ releaseId,status:to,actorRef,actorRole,rationale:minimizeText(rationale,2000) });
     },
     async activate({ releaseId,actorRef,actorRole,rationale }) {
       const current = await repository.getReleaseState(releaseId);
