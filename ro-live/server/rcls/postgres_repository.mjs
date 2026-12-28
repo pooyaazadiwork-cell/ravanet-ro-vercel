@@ -4,12 +4,15 @@ function required(value, name) {
 
 export function createPostgresRclsRepository(pool) {
   required(pool?.connect, "postgres_pool");
-  async function tenantTransaction(tenantId, fn) {
+  async function tenantTransaction(tenantId, fn, userRefHash = null) {
     required(tenantId, "tenant_id");
     const client = await pool.connect();
     try {
       await client.query("BEGIN");
       await client.query("SELECT set_config('app.tenant_id', $1, true)", [String(tenantId)]);
+      if (userRefHash) {
+        await client.query("SELECT pg_advisory_xact_lock(hashtextextended($1,0))",[String(tenantId)+":"+String(userRefHash)]);
+      }
       const result = await fn(client);
       await client.query("COMMIT");
       return result;
@@ -76,7 +79,7 @@ export function createPostgresRclsRepository(pool) {
           }
         }
         return rows[0];
-      });
+      }, input.userRefHash);
     },
 
     async insertObservation(input) {
@@ -99,7 +102,7 @@ export function createPostgresRclsRepository(pool) {
           throw error;
         }
         return rows[0];
-      });
+      }, input.userRefHash);
     },
 
     async claimNextObservation(tenantId) {
@@ -384,7 +387,7 @@ export function createPostgresRclsRepository(pool) {
         );
         if (!rows[0]) { const error = new Error("training_consent_required"); error.code = "RCLS_CONSENT_REQUIRED"; throw error; }
         return rows[0];
-      });
+      }, input.userRefHash);
     },
 
     async reviewTrainingExample(input) {
