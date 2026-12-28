@@ -4,6 +4,7 @@ import { createTrainingService } from "./training_service.mjs";
 import { createKnowledgeReleaseService } from "./knowledge_release_service.mjs";
 import { createConsentService } from "./consent_service.mjs";
 import { createConsentHttpHandler } from "./consent_http.mjs";
+import { createRclsHmacPrincipalVerifier } from "./hmac_auth.mjs";
 import { createRetentionService } from "./retention_service.mjs";
 import { createRclsAdminHandler } from "./admin_http.mjs";
 import { createOpenAICompatibleRclsAnalyzer } from "./analysis_adapter.mjs";
@@ -98,10 +99,14 @@ export async function initializeRclsRuntime({
     reviewDataset(input){assertTenant(input.tenantId);return coreTraining.reviewDataset(input);},
     exportApprovedDataset(input){assertTenant(input.tenantId);requireTrainingEncryption();return coreTraining.exportApprovedDataset(input);},
   };
-  const consentHandler = typeof verifyPrincipal === "function"
+  const principalVerifier=typeof verifyPrincipal==="function" ? verifyPrincipal
+    : env.RCLS_INTERNAL_AUTH_SECRET
+      ? createRclsHmacPrincipalVerifier({secret:env.RCLS_INTERNAL_AUTH_SECRET,tenantId,repository})
+      : null;
+  const consentHandler = typeof principalVerifier === "function"
     ? createConsentHttpHandler({
         consentService,service,trainingService,tenantId,identitySecret:env.RCLS_IDENTITY_HMAC_KEY,
-        policyVersion:env.RCLS_CONSENT_POLICY_VERSION || "rcls-consent-v1",verifyPrincipal,
+        policyVersion:env.RCLS_CONSENT_POLICY_VERSION || "rcls-consent-v1",verifyPrincipal:principalVerifier,
       }) : null;
   const retentionService = {purgeExpired(){return coreRetention.purgeExpired({tenantId});}};
   const aggregateService = {
@@ -128,16 +133,18 @@ export async function initializeRclsRuntime({
     await pool.query("SELECT 1 FROM rcls.training_example_reviews LIMIT 0");
     await pool.query("SELECT 1 FROM rcls.training_runs LIMIT 0");
     await pool.query("SELECT 1 FROM rcls.training_examples LIMIT 0");
+    await pool.query("SELECT 1 FROM rcls.auth_nonces LIMIT 0");
     const schemaCheck=await pool.query(
       `SELECT COUNT(*)::int AS present FROM information_schema.columns
        WHERE table_schema='rcls' AND (
          (table_name='learning_observations' AND column_name IN ('consent_record_id','purpose','privacy_status')) OR
          (table_name='learning_candidates' AND column_name IN ('tenant_id','user_ref_hash')) OR
          (table_name='knowledge_conflicts' AND column_name IN ('tenant_id','user_ref_hash')) OR
-         (table_name='training_datasets' AND column_name IN ('tenant_id'))
+         (table_name='training_datasets' AND column_name IN ('tenant_id')) OR
+         (table_name='auth_nonces' AND column_name IN ('tenant_id','nonce'))
        )`,
     );
-    if(Number(schemaCheck.rows?.[0]?.present || 0)!==8) throw new Error("rcls_schema_contract_mismatch");
+    if(Number(schemaCheck.rows?.[0]?.present || 0)!==10) throw new Error("rcls_schema_contract_mismatch");
   } catch (error) {
     await pool.end();
     return {enabled:false,reason:"schema_not_ready",detail:String(error?.message || error).slice(0,160)};
