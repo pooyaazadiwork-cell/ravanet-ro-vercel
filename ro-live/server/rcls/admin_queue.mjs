@@ -5,7 +5,10 @@ function validateCommon(input) {
   if (!ROLES.has(input?.reviewerRole)) throw new TypeError("invalid_reviewer_role");
   if (!String(input?.reviewerRef || "").trim()) throw new TypeError("reviewer_identity_required");
   if (String(input?.rationale || "").trim().length < 12) throw new TypeError("review_rationale_too_short");
-  if (["approve","reject"].includes(input.decision) && input.reviewerRole !== "clinical_reviewer" && input.reviewerRole !== "admin") {
+  if (input.decision === "approve" && input.reviewerRole !== "clinical_reviewer") {
+    throw new Error("clinical_reviewer_required_for_approval");
+  }
+  if (input.decision === "reject" && input.reviewerRole !== "clinical_reviewer" && input.reviewerRole !== "admin") {
     throw new Error("clinical_or_admin_review_required");
   }
 }
