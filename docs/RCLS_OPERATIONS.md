@@ -4,7 +4,7 @@
 
 RCLS is disabled unless `RCLS_ENABLED=true`. Normal Ro chat requests, model routing and model credentials are not changed by the RCLS code path. User data is never captured by the chat handler implicitly.
 
-User-facing RCLS routes require a trusted authentication verifier injected into `initializeRclsRuntime({ verifyPrincipal })`. The verifier must validate the actual login session/JWT and return `{ tenantId, authenticatedSubjectId }`. The route never trusts a body-supplied user ID, `session_id`, or caller-controlled header. The current Ro HTTP server calls `initializeRclsRuntime()` without a verifier, so user-facing RCLS routes intentionally return 503 until the real phone-login/JWT middleware is wired. Do not replace this with `payload.user_id`.
+User-facing RCLS routes require a trusted authentication verifier. The preferred bridge is server-to-server HMAC: the Ravanet platform authenticates the phone-login/JWT session, then signs the request with `RCLS_INTERNAL_AUTH_SECRET`. The Ro server verifies the signature, timestamp, body hash, tenant, subject and a single-use database nonce before returning `{ tenantId, authenticatedSubjectId }`. A custom `verifyPrincipal` can also be injected into `initializeRclsRuntime`. The route never trusts a body-supplied user ID, `session_id`, or caller-controlled identity header. Do not expose the HMAC secret to the browser or mobile client and do not replace this bridge with `payload.user_id`.
 
 ## User API
 
@@ -54,6 +54,7 @@ Role credentials:
 - `RCLS_CLINICAL_REVIEW_TOKEN`, `RCLS_CLINICAL_REVIEWER_REF`
 - `RCLS_PRIVACY_REVIEW_TOKEN`, `RCLS_PRIVACY_REVIEWER_REF`
 - `RCLS_MODEL_OWNER_TOKEN`, `RCLS_MODEL_OWNER_REF`
+- `RCLS_INTERNAL_AUTH_SECRET` — base64-encoded secret with at least 32 decoded bytes, shared only between the trusted Ravanet backend and the RCLS server. Required for the built-in HMAC bridge; not a client credential.
 
 Optional:
 - `RCLS_CONSENT_POLICY_VERSION` (default `rcls-consent-v1`)
@@ -63,6 +64,30 @@ Optional:
 `RCLS_DATASET_ENCRYPTION_KEY` — base64-encoded 32-byte AES-256-GCM key; required before training-example submission, reviewer decryption, dataset building or export can operate.
 
 Fine-tuning remains unavailable in the current HTTP runtime until a provider adapter is explicitly injected into `initializeRclsRuntime({trainingProviders})`. No ArvanCloud or other provider is assumed to support fine-tuning.
+
+## Internal request signing
+
+The platform backend must send these headers to the RCLS user routes:
+
+- `x-rcls-tenant-id`
+- `x-rcls-subject-id`
+- `x-rcls-timestamp` — Unix milliseconds
+- `x-rcls-nonce` — random, single-use 16–128 character base64url/hex value
+- `x-rcls-signature` — lowercase/uppercase hex HMAC-SHA256
+
+The signature is computed over this exact UTF-8 canonical string (newline separated):
+
+```text
+METHOD
+PATH_AND_QUERY
+TIMESTAMP_MS
+NONCE
+TENANT_ID
+SUBJECT_ID
+SHA256_OF_RAW_REQUEST_BODY_HEX
+```
+
+The signature key is the base64-decoded `RCLS_INTERNAL_AUTH_SECRET`. Sign the exact raw request body bytes sent to the server. The timestamp must be within five minutes of server time. Nonces are consumed once in PostgreSQL and protected by tenant RLS, so retries must use a fresh nonce and signature. The platform backend must never forward its HMAC secret to a user agent.
 
 ## Scheduled worker
 
@@ -87,4 +112,4 @@ For analysis, set `RCLS_WORKER_MAX_JOBS` (1–100). Aggregate runs accept `RCLS_
 
 ## Current boundary
 
-The verified authentication bridge and user routes are implemented, but the current Ro HTTP server has no built-in authentication verifier and therefore does not activate user capture. This is deliberate: the existing chat payload's `user_id` and `session_id` are caller-controlled. No Liara migration has been executed and no production collection is enabled.
+The verified HMAC bridge and user routes are implemented. User capture remains unavailable until the trusted Ravanet platform backend is configured with the shared HMAC secret and signs requests after validating its own login session. The existing chat payload's `user_id` and `session_id` remain untrusted. No Liara migration has been executed and no production collection is enabled.
