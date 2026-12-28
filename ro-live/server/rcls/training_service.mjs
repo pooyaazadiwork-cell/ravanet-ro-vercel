@@ -24,8 +24,8 @@ export function createTrainingService(repository,{ encryptionKey = process.env.R
     async reviewExample(input) {
       if (!["privacy_reviewer","clinical_reviewer"].includes(input.reviewerRole)) throw new Error("privacy_and_clinical_reviewers_required");
       if (!["approve","reject"].includes(input.decision)) throw new Error("invalid_training_example_decision");
-      if (String(input.rationale || "").trim().length < 12) throw new Error("review_rationale_too_short");
-      return repository.reviewTrainingExample({ ...input,rationale:String(input.rationale).slice(0,2000) });
+      if (minimizeText(input.rationale,2000).trim().length < 12) throw new Error("review_rationale_too_short");
+      return repository.reviewTrainingExample({ ...input,rationale:minimizeText(input.rationale,2000) });
     },
 
     async buildDataset({ tenantId,version,policyVersion,minimumExamples = 100,minimumUniqueUsers = 20 }) {
