@@ -54,7 +54,7 @@ export function createRclsService({
           if(!allowedSignalLabels[type]?.has(label)) continue;
           const key=type+":"+label;
           if (!signalMap.has(key)) signalMap.set(key,{
-            type,label,weight:Math.max(0,Math.min(1,Number(signal.weight)||0)),
+            type,label,weight:Math.max(0,Math.min(1,Number(signal?.weight)||0)),
             evidence_hash:keyedDigest({value:observation.minimized_payload.text,secret:identitySecret,purpose:"signal-evidence"}),
             provenance:{extractor:"rcls_hybrid_v1",evidence:"minimized_text_only"},clinical_claim:false,
           });
@@ -74,7 +74,8 @@ export function createRclsService({
         const availableSourceIds = new Set(ragHits.flatMap((chunk)=>chunk.source_ids || []));
         const proposedClaims=Array.isArray(modelAnalysis.claims)?modelAnalysis.claims:[];
         for (const proposed of proposedClaims) {
-          const safeClaim=minimizeText(proposed?.claim,600);
+          if(!proposed || typeof proposed!=="object") continue;
+          const safeClaim=minimizeText(proposed.claim,600);
           if(safeClaim.length<12 || !inspectPrivacy(safeClaim).allowed) continue;
           const rationaleCandidate=minimizeText(proposed?.conflict_rationale || "Model-assisted inconsistency candidate; human review required.",600);
           const safeRationale=inspectPrivacy(rationaleCandidate).allowed
