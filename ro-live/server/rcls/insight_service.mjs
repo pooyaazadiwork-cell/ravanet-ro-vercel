@@ -41,11 +41,22 @@ export function createRclsService({
           catch { modelAnalysisFailed = true; }
         }
         const fallbackSignals = extractInteractionSignals(observation.minimized_payload,{hashSecret:identitySecret});
+        const allowedSignalLabels={
+          user_correction:new Set(["response_misalignment"]),
+          explicit_feedback:new Set(["reported_helpful","reported_unhelpful"]),
+          retrieval_gap:new Set(["possible_knowledge_gap"]),
+          intent_signal:new Set(["explicit_guidance_request"]),
+        };
         const signalMap = new Map();
-        for (const signal of [...fallbackSignals,...(modelAnalysis.signals || [])]) {
-          const key = signal.type + ":" + signal.label;
+        const proposedSignals=Array.isArray(modelAnalysis.signals)?modelAnalysis.signals:[];
+        for (const signal of [...fallbackSignals,...proposedSignals]) {
+          const type=String(signal?.type || ""),label=String(signal?.label || "");
+          if(!allowedSignalLabels[type]?.has(label)) continue;
+          const key=type+":"+label;
           if (!signalMap.has(key)) signalMap.set(key,{
-            ...signal,evidence_hash:keyedDigest({value:observation.minimized_payload.text,secret:identitySecret,purpose:"signal-evidence"}),
+            type,label,weight:Math.max(0,Math.min(1,Number(signal.weight)||0)),
+            evidence_hash:keyedDigest({value:observation.minimized_payload.text,secret:identitySecret,purpose:"signal-evidence"}),
+            provenance:{extractor:"rcls_hybrid_v1",evidence:"minimized_text_only"},clinical_claim:false,
           });
         }
         const candidates = [];
@@ -61,13 +72,20 @@ export function createRclsService({
         const releaseId = await repository.getActiveReleaseId();
         const availableChunkIds = new Set(ragHits.map((chunk)=>chunk.id));
         const availableSourceIds = new Set(ragHits.flatMap((chunk)=>chunk.source_ids || []));
-        for (const proposed of modelAnalysis.claims || []) {
-          const safeClaim=minimizeText(proposed.claim,600);
+        const proposedClaims=Array.isArray(modelAnalysis.claims)?modelAnalysis.claims:[];
+        for (const proposed of proposedClaims) {
+          const safeClaim=minimizeText(proposed?.claim,600);
           if(safeClaim.length<12 || !inspectPrivacy(safeClaim).allowed) continue;
+          const rationaleCandidate=minimizeText(proposed?.conflict_rationale || "Model-assisted inconsistency candidate; human review required.",600);
+          const safeRationale=inspectPrivacy(rationaleCandidate).allowed
+            ? rationaleCandidate : "Model-assisted inconsistency candidate; human review required.";
           const groundedClaim = {
-            ...proposed,claim:safeClaim,
-            related_chunk_ids:(proposed.related_chunk_ids || []).filter((id)=>availableChunkIds.has(id)),
-            source_refs:(proposed.source_refs || []).filter((id)=>availableSourceIds.has(id)),
+            claim:safeClaim,
+            related_chunk_ids:(Array.isArray(proposed.related_chunk_ids)?proposed.related_chunk_ids:[]).filter((id)=>availableChunkIds.has(id)),
+            source_refs:(Array.isArray(proposed.source_refs)?proposed.source_refs:[]).filter((id)=>availableSourceIds.has(id)),
+            possible_conflict:proposed.possible_conflict===true,
+            confidence:Math.max(0,Math.min(1,Number(proposed.confidence)||0)),
+            conflict_rationale:safeRationale,
           };
           const candidate = await repository.upsertCandidate({
             tenantId,userRefHash:observation.user_ref_hash,
@@ -88,7 +106,7 @@ export function createRclsService({
               claim_reference:String(referenceChunk?.title || groundedClaim.source_refs[0]),
               affected_chunk_ids:groundedClaim.related_chunk_ids,
               confidence:groundedClaim.confidence,
-              rationale:minimizeText(groundedClaim.conflict_rationale || "Model-assisted semantic inconsistency candidate; clinician review required.",600),
+              rationale:groundedClaim.conflict_rationale,
               status:"open",
             });
           }
