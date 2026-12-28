@@ -120,7 +120,7 @@ export async function initializeRclsRuntime({
       tokens,tenantId,allowedOrigins:String(env.RCLS_ADMIN_ORIGINS || "").split(",").map((x)=>x.trim()).filter(Boolean),
     }),
     handleUser:createRclsUserHandler({
-      consentService,service,tenantId,
+      consentService,service,trainingService,tenantId,identitySecret:env.RCLS_IDENTITY_HMAC_KEY,
       policyVersion:env.RCLS_CONSENT_POLICY_VERSION || "rcls-consent-v1",
       resolveAuthenticatedSubject,
     }),
