@@ -467,12 +467,12 @@ export function createPostgresRclsRepository(pool) {
     async reviewTrainingExample(input) {
       return tenantTransaction(input.tenantId, async (db) => {
         const { rows } = await db.query(
-          `SELECT e.id,e.user_ref_hash,e.tenant_id,e.review_status,
+          `SELECT e.id,e.user_ref_hash,e.tenant_id,e.review_status,e.expires_at,
              (SELECT granted FROM rcls.consent_records c WHERE c.tenant_id=e.tenant_id AND c.user_ref_hash=e.user_ref_hash AND c.purpose='model_training' ORDER BY recorded_at DESC LIMIT 1) AS consent_active
            FROM rcls.training_examples e WHERE e.id=$1 AND e.tenant_id=$2 FOR UPDATE`,
           [input.exampleId,input.tenantId],
         );
-        if (!rows[0] || rows[0].review_status !== "pending") throw new Error("training_example_not_reviewable");
+        if (!rows[0] || rows[0].review_status !== "pending" || new Date(rows[0].expires_at).getTime() <= Date.now()) throw new Error("training_example_not_reviewable");
         if (rows[0].consent_active !== true) throw new Error("training_consent_revoked");
         await db.query(
           "INSERT INTO rcls.training_example_reviews(example_id,reviewer_ref,reviewer_role,decision,rationale) VALUES ($1,$2,$3,$4,$5)",
