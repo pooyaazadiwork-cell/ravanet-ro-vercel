@@ -201,9 +201,9 @@ export function createPostgresRclsRepository(pool) {
       if (!input.releaseId) return null;
       const { rows } = await pool.query(
         `INSERT INTO rcls.knowledge_conflicts
-         (candidate_id,release_id,severity,conflict_type,claim_candidate,claim_reference,affected_chunk_ids,rationale)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id,status,severity`,
-        [input.candidateId,input.releaseId,input.severity,input.conflict_type,input.claim_candidate,input.claim_reference,input.affected_chunk_ids || [],input.rationale],
+         (candidate_id,release_id,severity,conflict_type,claim_candidate,claim_reference,affected_chunk_ids,source_refs,rationale)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8::jsonb,$9) RETURNING id,status,severity`,
+        [input.candidateId,input.releaseId,input.severity,input.conflict_type,input.claim_candidate,input.claim_reference,input.affected_chunk_ids || [],JSON.stringify(input.source_refs || []),input.rationale],
       );
       return rows[0];
     },
@@ -254,8 +254,8 @@ export function createPostgresRclsRepository(pool) {
       const { rows } = await pool.query(
         `SELECT r.id,r.version,r.manifest,r.content_sha256
          FROM rcls.knowledge_releases r
-         JOIN LATERAL (SELECT status FROM rcls.knowledge_release_events e WHERE e.release_id=r.id ORDER BY created_at DESC LIMIT 1) state ON true
-         WHERE state.status='active' ORDER BY r.created_at DESC LIMIT 1`,
+         JOIN LATERAL (SELECT status,created_at FROM rcls.knowledge_release_events e WHERE e.release_id=r.id ORDER BY created_at DESC LIMIT 1) state ON true
+         WHERE state.status='active' ORDER BY state.created_at DESC LIMIT 1`,
       );
       if (!rows[0]) return null;
       return { manifest:rows[0].manifest,sha256:rows[0].content_sha256,releaseStatus:"active",version:rows[0].version };
@@ -351,13 +351,14 @@ export function createPostgresRclsRepository(pool) {
           [input.exampleId,input.reviewerRef,input.reviewerRole,input.decision,input.rationale],
         );
         const { rows: latest } = await db.query(
-          `SELECT DISTINCT ON (reviewer_role) reviewer_role,decision FROM rcls.training_example_reviews
+          `SELECT DISTINCT ON (reviewer_role) reviewer_role,reviewer_ref,decision FROM rcls.training_example_reviews
            WHERE example_id=$1 ORDER BY reviewer_role,created_at DESC`,
           [input.exampleId],
         );
         const decisions = new Map(latest.map((row) => [row.reviewer_role,row.decision]));
         const status = input.decision === "reject" || [...decisions.values()].includes("reject") ? "rejected"
-          : decisions.get("privacy_reviewer") === "approve" && decisions.get("clinical_reviewer") === "approve" ? "approved" : "pending";
+          : decisions.get("privacy_reviewer") === "approve" && decisions.get("clinical_reviewer") === "approve" &&
+            latest.find((x)=>x.reviewer_role==="privacy_reviewer")?.reviewer_ref !== latest.find((x)=>x.reviewer_role==="clinical_reviewer")?.reviewer_ref ? "approved" : "pending";
         await db.query("UPDATE rcls.training_examples SET review_status=$2,reviewed_by=$3 WHERE id=$1",[input.exampleId,status,input.reviewerRef]);
         await db.query(
           "INSERT INTO rcls.audit_events(actor_ref,action,object_type,object_id,metadata) VALUES ($1,'training_example_reviewed','training_example',$2,$3::jsonb)",
@@ -391,13 +392,14 @@ export function createPostgresRclsRepository(pool) {
           [input.datasetId,input.reviewerRef,input.reviewerRole,input.decision,input.rationale],
         );
         const { rows: latest } = await client.query(
-          `SELECT DISTINCT ON (reviewer_role) reviewer_role,decision FROM rcls.training_dataset_reviews
+          `SELECT DISTINCT ON (reviewer_role) reviewer_role,reviewer_ref,decision FROM rcls.training_dataset_reviews
            WHERE dataset_id=$1 ORDER BY reviewer_role,created_at DESC`,
           [input.datasetId],
         );
         const decisions = new Map(latest.map((row) => [row.reviewer_role,row.decision]));
         const next = input.decision === "reject" ? "revoked"
-          : ["privacy_reviewer","clinical_reviewer","model_owner"].every((role) => decisions.get(role) === "approve") ? "approved"
+          : ["privacy_reviewer","clinical_reviewer","model_owner"].every((role) => decisions.get(role) === "approve") &&
+            new Set(latest.filter((x)=>["privacy_reviewer","clinical_reviewer","model_owner"].includes(x.reviewer_role) && x.decision==="approve").map((x)=>x.reviewer_ref)).size === 3 ? "approved"
           : decisions.get("privacy_reviewer") === "approve" && decisions.get("clinical_reviewer") === "approve" ? "clinical_review"
           : decisions.get("privacy_reviewer") === "approve" ? "privacy_review" : "draft";
         await client.query("UPDATE rcls.training_datasets SET status=$2,approved_at=CASE WHEN $2='approved' THEN now() ELSE NULL END WHERE id=$1",[input.datasetId,next]);
