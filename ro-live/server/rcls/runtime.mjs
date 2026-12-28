@@ -57,6 +57,9 @@ export async function initializeRclsRuntime({ env = process.env,trainingProvider
     await pool.query("SELECT 1 FROM rcls.consent_records LIMIT 0");
     await pool.query("SELECT 1 FROM rcls.knowledge_release_events LIMIT 0");
     await pool.query("SELECT 1 FROM rcls.training_dataset_reviews LIMIT 0");
+    await pool.query("SELECT 1 FROM rcls.training_example_reviews LIMIT 0");
+    await pool.query("SELECT 1 FROM rcls.training_runs LIMIT 0");
+    await pool.query("SELECT 1 FROM rcls.training_examples LIMIT 0");
   } catch (error) {
     await pool.end();
     return { enabled:false,reason:"schema_not_ready",detail:String(error?.message || error).slice(0,160) };
