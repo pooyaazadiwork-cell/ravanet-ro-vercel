@@ -2,7 +2,7 @@ import { timingSafeEqual } from "node:crypto";
 import { createAdminQueue } from "./admin_queue.mjs";
 
 function safeTokenMatch(header, expected) {
-  const supplied = String(header || "").replace(/^Bearer\\s+/i,"");
+  const supplied = String(header || "").replace(/^Bearer\s+/i,"");
   const a = Buffer.from(supplied);
   const b = Buffer.from(String(expected || ""));
   return a.length > 0 && a.length === b.length && timingSafeEqual(a,b);
@@ -76,7 +76,7 @@ export function createRclsAdminHandler({ repository,service,trainingService,rele
         if (!result) { json(res,404,{ error:"active_release_not_found" }); return true; }
         json(res,200,result); return true;
       }
-      const releaseMatch = url.pathname.match(/^\\/api\\/admin\\/rcls\\/releases\\/([0-9a-f-]+)\\/transition$/i);
+      const releaseMatch = url.pathname.match(/^\/api\/admin\/rcls\/releases\/([0-9a-f-]+)\/transition$/i);
       if (req.method === "POST" && releaseMatch) {
         requireRole(role,["admin","clinical_reviewer","model_owner"]);
         const body = await readBody(req);
@@ -84,21 +84,21 @@ export function createRclsAdminHandler({ repository,service,trainingService,rele
         const result = body.to === "active" ? await releaseService.activate(input) : await releaseService.transition(input);
         json(res,200,result); return true;
       }
-      const candidateMatch = url.pathname.match(/^\\/api\\/admin\\/rcls\\/candidates\\/([0-9a-f-]+)\\/decision$/i);
+      const candidateMatch = url.pathname.match(/^\/api\/admin\/rcls\/candidates\/([0-9a-f-]+)\/decision$/i);
       if (req.method === "POST" && candidateMatch) {
         requireRole(role,["admin","clinical_reviewer","privacy_reviewer"]);
         const body = await readBody(req);
         const result = await queue.decideCandidate({ ...body,candidateId:candidateMatch[1],reviewerRole:role });
         json(res,200,result); return true;
       }
-      const conflictMatch = url.pathname.match(/^\\/api\\/admin\\/rcls\\/conflicts\\/([0-9a-f-]+)\\/decision$/i);
+      const conflictMatch = url.pathname.match(/^\/api\/admin\/rcls\/conflicts\/([0-9a-f-]+)\/decision$/i);
       if (req.method === "POST" && conflictMatch) {
         requireRole(role,["admin","clinical_reviewer","privacy_reviewer"]);
         const body = await readBody(req);
         const result = await queue.decide({ ...body,conflictId:conflictMatch[1],reviewerRole:role });
         json(res,200,result); return true;
       }
-      const exampleMatch = url.pathname.match(/^\\/api\\/admin\\/rcls\\/training\\/examples\\/([0-9a-f-]+)\\/review$/i);
+      const exampleMatch = url.pathname.match(/^\/api\/admin\/rcls\/training\/examples\/([0-9a-f-]+)\/review$/i);
       if (req.method === "POST" && exampleMatch) {
         requireRole(role,["privacy_reviewer","clinical_reviewer"]);
         const body = await readBody(req);
@@ -113,14 +113,14 @@ export function createRclsAdminHandler({ repository,service,trainingService,rele
         const result = await trainingService.buildDataset(body);
         json(res,result.eligible ? 201 : 200,result); return true;
       }
-      const datasetReview = url.pathname.match(/^\\/api\\/admin\\/rcls\\/training\\/datasets\\/([0-9a-f-]+)\\/review$/i);
+      const datasetReview = url.pathname.match(/^\/api\/admin\/rcls\/training\/datasets\/([0-9a-f-]+)\/review$/i);
       if (req.method === "POST" && datasetReview) {
         requireRole(role,["privacy_reviewer","clinical_reviewer","model_owner"]);
         const body = await readBody(req);
         const result = await trainingService.reviewDataset({ ...body,datasetId:datasetReview[1],reviewerRole:role });
         json(res,200,result); return true;
       }
-      const datasetExport = url.pathname.match(/^\\/api\\/admin\\/rcls\\/training\\/datasets\\/([0-9a-f-]+)\\/export$/i);
+      const datasetExport = url.pathname.match(/^\/api\/admin\/rcls\/training\/datasets\/([0-9a-f-]+)\/export$/i);
       if (req.method === "GET" && datasetExport) {
         requireRole(role,["model_owner"]);
         const result = await trainingService.exportApprovedDataset({ datasetId:datasetExport[1] });
