@@ -21,6 +21,20 @@ export function createTrainingService(repository,{ encryptionKey = process.env.R
       return { accepted:true,id:row.id,status:row.review_status };
     },
 
+    async listPendingExamples({ tenantId,limit = 50 }) {
+      const rows = await repository.listPendingTrainingExamples(tenantId,limit);
+      return rows.map((row) => {
+        const payload = JSON.parse(decryptDataset({
+          encrypted_content:row.encrypted_payload,encryption_iv:row.encryption_iv,encryption_tag:row.encryption_tag,
+        },encryptionKey));
+        return {
+          id:row.id,sourceRef:row.source_ref,createdAt:row.created_at,
+          input:payload.input,output:payload.output,
+          reviewStatus:row.review_status,
+        };
+      });
+    },
+
     async reviewExample(input) {
       if (!["privacy_reviewer","clinical_reviewer"].includes(input.reviewerRole)) throw new Error("privacy_and_clinical_reviewers_required");
       if (!["approve","reject"].includes(input.decision)) throw new Error("invalid_training_example_decision");
