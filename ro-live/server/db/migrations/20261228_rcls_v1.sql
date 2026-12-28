@@ -115,7 +115,9 @@ CREATE TABLE IF NOT EXISTS rcls.training_examples (
   review_status TEXT NOT NULL DEFAULT 'pending' CHECK (review_status IN ('pending','approved','rejected')),
   reviewed_by TEXT,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-  expires_at TIMESTAMPTZ NOT NULL DEFAULT (now() + interval '180 days')
+  expires_at TIMESTAMPTZ NOT NULL DEFAULT (now() + interval '180 days'),
+  CHECK ((encrypted_payload IS NULL AND encryption_iv IS NULL AND encryption_tag IS NULL)
+      OR (encrypted_payload IS NOT NULL AND encryption_iv IS NOT NULL AND encryption_tag IS NOT NULL))
 );
 CREATE INDEX IF NOT EXISTS training_examples_review_idx ON rcls.training_examples(tenant_id,review_status,created_at);
 
@@ -142,7 +144,9 @@ CREATE TABLE IF NOT EXISTS rcls.training_datasets (
   encryption_iv BYTEA,
   encryption_tag BYTEA,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-  approved_at TIMESTAMPTZ
+  approved_at TIMESTAMPTZ,
+  CHECK ((encrypted_content IS NULL AND encryption_iv IS NULL AND encryption_tag IS NULL)
+      OR (encrypted_content IS NOT NULL AND encryption_iv IS NOT NULL AND encryption_tag IS NOT NULL))
 );
 CREATE TABLE IF NOT EXISTS rcls.training_dataset_reviews (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
