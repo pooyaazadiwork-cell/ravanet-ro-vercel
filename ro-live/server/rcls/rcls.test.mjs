@@ -1,0 +1,186 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { inspectPrivacy,minimizeText,minimizeConversation,sha256 } from "./privacy.mjs";
+import { hasActiveConsent,validateConsentInput } from "./consent.mjs";
+import { hashUserReference } from "./identity.mjs";
+import { extractInteractionSignals } from "./insight_extractor.mjs";
+import { compareCandidateToRag } from "./contradiction_detector.mjs";
+import { buildKnowledgeRelease,assertReleaseTransition,canonicalJson } from "./knowledge_releases.mjs";
+import { buildTrainingDataset } from "./training_dataset_builder.mjs";
+import { encryptDataset,decryptDataset } from "./dataset_vault.mjs";
+import { createOpenAICompatibleRclsAnalyzer } from "./analysis_adapter.mjs";
+import { createRclsService } from "./insight_service.mjs";
+import { validateReviewDecision } from "./admin_queue.mjs";
+import { loadApprovedOverlayChunks } from "../rag/overlay_loader.mjs";
+import { createHash } from "node:crypto";
+
+const KEY = Buffer.alloc(32,7).toString("base64");
+const TENANT = "10000000-0000-4000-8000-000000000001";
+
+test("privacy gate excludes crisis and secrets", () => {
+  assert.equal(inspectPrivacy("فکر خودکشی دارم").reason,"crisis_excluded");
+  assert.equal(inspectPrivacy("api_key=abc123").reason,"possible_secret");
+  assert.equal(inspectPrivacy("برای نگرانی چه کنم؟").allowed,true);
+});
+test("minimization removes contact details and location-like text", () => {
+  const clean = minimizeText("ایمیل me@example.com و شماره +989121234567، آدرس خیابان آزادی پلاک ۱۲");
+  assert.doesNotMatch(clean,/me@example.com|989121234567|خیابان آزادی/);
+  assert.match(clean,/REDACTED/);
+});
+test("conversation minimization stores only user text and a source hash", () => {
+  const result = minimizeConversation({ messages:[
+    {role:"user",content:"برای استرس کارم چه تمرینی دارم؟"},
+    {role:"assistant",content:"این متن نباید ذخیره شود"},
+  ]});
+  assert.equal(result.allowed,true);
+  assert.equal(result.payload.message_count,1);
+  assert.equal(result.payload.text.includes("نباید ذخیره شود"),false);
+  assert.equal(result.payload.source_hash.length,64);
+});
+test("consent is purpose-specific and latest revocation wins", () => {
+  assert.equal(hasActiveConsent([{purpose:"quality_analysis",granted:true}],"model_training"),false);
+  assert.equal(hasActiveConsent([
+    {purpose:"quality_analysis",granted:true,recorded_at:"2026-01-01"},
+    {purpose:"quality_analysis",granted:false,recorded_at:"2026-01-02"},
+  ],"quality_analysis"),false);
+  assert.throws(()=>validateConsentInput({purpose:"all",granted:true}),/invalid_consent_purpose/);
+});
+test("subject references are keyed, stable, and tenant-separated", () => {
+  const a = hashUserReference({tenantId:TENANT,subjectId:"user-123",secret:KEY});
+  const b = hashUserReference({tenantId:TENANT,subjectId:"user-123",secret:KEY});
+  const c = hashUserReference({tenantId:"20000000-0000-4000-8000-000000000002",subjectId:"user-123",secret:KEY});
+  assert.equal(a,b);
+  assert.notEqual(a,c);
+  assert.doesNotMatch(a,/user-123/);
+});
+test("rule extractor emits bounded product signals, not diagnoses", () => {
+  const signals = extractInteractionSignals({text:"منظورم این نبود، جواب قبلی کمک نکرد"});
+  assert.ok(signals.some((x)=>x.type==="user_correction"));
+  assert.ok(signals.some((x)=>x.label==="reported_unhelpful"));
+  assert.ok(signals.every((x)=>x.clinical_claim===false));
+});
+test("RAG contradiction detector emits only tentative possible conflicts", () => {
+  const chunks = [{id:"cbt-1",title:"CBT برای اضطراب",text:"درمان شناختی رفتاری برای اضطراب مفید است"}];
+  const result = compareCandidateToRag({claim:"درمان شناختی رفتاری برای اضطراب مفید نیست"},chunks);
+  assert.equal(result.status,"possible_conflict");
+  assert.equal(result.conflicts[0].conflict_type,"possible_conflict");
+  assert.equal(result.conflicts[0].severity,"review");
+  assert.match(result.conflicts[0].rationale,/does not establish/);
+});
+test("knowledge release hashes are canonical and activation is role-gated", () => {
+  const built = buildKnowledgeRelease({
+    version:"rcls-knowledge-v1.2.0",
+    entries:[{id:"entry-1",title:"CBT scope",content:"Reviewed content",sourceRefs:["NICE-1"],evidenceScope:"guideline"}],
+    reviewer:{ref:"reviewer-1",role:"clinical_reviewer"},
+    rationale:"A qualified reviewer accepted a source-backed correction.",
+  });
+  assert.equal(built.sha256,createHash("sha256").update(canonicalJson(built.manifest)).digest("hex"));
+  assert.throws(()=>assertReleaseTransition({from:"approved",to:"active",actorRole:"clinical_reviewer"}),/model_owner_or_admin/);
+  assert.equal(assertReleaseTransition({from:"approved",to:"active",actorRole:"admin"}),true);
+});
+test("training dataset enforces opt-in, review, crisis exclusion and user-level split", () => {
+  const examples = [
+    {id:"a",userRefHash:"u1",trainingConsent:true,reviewStatus:"approved",input:"I feel stressed at work",output:"Try one small practical step."},
+    {id:"b",userRefHash:"u1",trainingConsent:true,reviewStatus:"approved",input:"I need a calmer routine",output:"Choose one repeatable cue."},
+    {id:"c",userRefHash:"u2",trainingConsent:false,reviewStatus:"approved",input:"A valid user input",output:"A valid response"},
+    {id:"d",userRefHash:"u3",trainingConsent:true,reviewStatus:"pending",input:"A valid user input",output:"A valid response"},
+    {id:"e",userRefHash:"u4",trainingConsent:true,reviewStatus:"approved",input:"I am suicidal and need help",output:"A response"},
+  ];
+  const result = buildTrainingDataset({examples,version:"dataset-v1",policyVersion:"p1",minimumExamples:2});
+  assert.equal(result.manifest.eligibleForTraining,true);
+  assert.equal(result.manifest.counts.total,2);
+  assert.equal(result.manifest.splitStrategy,"user_disjoint");
+  assert.equal(result.manifest.counts.rejected,3);
+  assert.equal(result.manifest.lineage.find((x)=>x.userRefHash==="u1").userRefHash,"u1");
+});
+test("training dataset encryption authenticates ciphertext and rejects wrong keys", () => {
+  const encrypted = encryptDataset('{"messages":[]}',KEY);
+  assert.equal(decryptDataset({encrypted_content:encrypted.ciphertext,encryption_iv:encrypted.iv,encryption_tag:encrypted.tag},KEY),'{"messages":[]}');
+  assert.throws(()=>decryptDataset({encrypted_content:encrypted.ciphertext,encryption_iv:encrypted.iv,encryption_tag:encrypted.tag},Buffer.alloc(32,8).toString("base64")));
+});
+test("provider analyzer sends only minimized event and bounded RAG evidence", async () => {
+  const originalFetch = globalThis.fetch;
+  let sent = "";
+  globalThis.fetch = async (_url,options) => {
+    sent = options.body;
+    return {ok:true,json:async()=>({choices:[{message:{content:JSON.stringify({
+      signals:[{type:"retrieval_gap",label:"possible_gap",confidence:0.6}],
+      knowledge_claims:[{claim:"A cautious candidate statement",confidence:0.4,source_refs:["S1"],related_chunk_ids:["C1"]}],
+    })}}]})};
+  };
+  try {
+    const analyze = createOpenAICompatibleRclsAnalyzer({baseUrl:"https://example.test/v1",model:"analysis-model",apiKey:"separate-key"});
+    const result = await analyze({text:"minimized user content"},{length:0});
+    assert.equal(result.signals[0].type,"retrieval_gap");
+    assert.equal(result.claims[0].claim,"A cautious candidate statement");
+    assert.match(sent,/minimized user content/);
+    assert.doesNotMatch(sent,/raw_history|user_id|phone_number/);
+  } finally { globalThis.fetch = originalFetch; }
+});
+test("RCLS capture requires consent and never stores a crisis event", async () => {
+  let inserted = 0;
+  let consent = false;
+  const repository = {
+    listConsent:async()=>consent ? [{purpose:"quality_analysis",granted:true,recorded_at:"2026-12-28"}] : [],
+    insertObservation:async()=>{inserted++;return {id:"obs-1"};},
+  };
+  const service = createRclsService({repository,getKnowledgeChunks:()=>[],identitySecret:KEY});
+  await assert.rejects(()=>service.capture({tenantId:TENANT,userRefHash:"h1",event:{messages:[{role:"user",content:"I need help with stress"}]}}),/explicit_purpose_consent_required/);
+  consent = true;
+  const crisis = await service.capture({tenantId:TENANT,userRefHash:"h1",event:{messages:[{role:"user",content:"فکر خودکشی دارم"}]}});
+  assert.equal(crisis.accepted,false);
+  const normal = await service.capture({tenantId:TENANT,userRefHash:"h1",event:{messages:[{role:"user",content:"برای استرس کارم راهکار می‌خواهم"}]}});
+  assert.equal(normal.accepted,true);
+  assert.equal(inserted,1);
+});
+test("RCLS analysis rechecks consent before processing and creates review candidates", async () => {
+  let finished = null;
+  const candidates = [];
+  const repository = {
+    listConsent:async()=>[{purpose:"quality_analysis",granted:true,recorded_at:"2026-12-28"}],
+    claimNextObservation:async()=>({id:"obs-2",user_ref_hash:"h2",minimized_payload:{text:"منظورم این نبود، پاسخ قبلی مفید نبود"}}),
+    upsertCandidate:async(x)=>{candidates.push(x);return {id:"candidate-"+candidates.length};},
+    getActiveReleaseId:async()=>"release-1",
+    createConflict:async()=>null,
+    finishObservation:async(_id,_tenant,status)=>{finished=status;},
+  };
+  const service = createRclsService({repository,getKnowledgeChunks:()=>[],identitySecret:KEY});
+  const result = await service.analyzeNext({tenantId:TENANT});
+  assert.equal(result.processed,true);
+  assert.ok(candidates.some((x)=>x.candidateType==="user_correction"));
+  assert.ok(candidates.some((x)=>x.candidateType==="explicit_feedback"));
+  assert.equal(finished,"processed");
+});
+test("review approval requires an authorized clinical or admin reviewer", () => {
+  assert.throws(()=>validateReviewDecision({
+    conflictId:"c1",reviewerRef:"privacy-1",reviewerRole:"privacy_reviewer",decision:"approve",
+    rationale:"Evidence has been reviewed carefully.",
+  }),/clinical_or_admin_review_required/);
+});
+test("approved RAG overlays require active status and matching canonical hash", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(),"rcls-overlay-"));
+  const file = path.join(dir,"overlay.json");
+  const manifest = {schemaVersion:1,version:"rcls-knowledge-v1.2.0",entries:[
+    {id:"e1",title:"Reviewed topic",content:"Reviewed evidence-backed content",sourceRefs:["S1"],evidenceScope:"guideline"},
+  ]};
+  const sha256 = createHash("sha256").update(canonicalJson(manifest)).digest("hex");
+  fs.writeFileSync(file,JSON.stringify({manifest,sha256,releaseStatus:"active"}));
+  try {
+    assert.equal(loadApprovedOverlayChunks({RO_RAG_OVERLAY_PATH:file}).length,1);
+    fs.writeFileSync(file,JSON.stringify({manifest,sha256:"bad",releaseStatus:"active"}));
+    assert.equal(loadApprovedOverlayChunks({RO_RAG_OVERLAY_PATH:file}).length,0);
+    fs.writeFileSync(file,JSON.stringify({manifest,sha256,releaseStatus:"draft"}));
+    assert.equal(loadApprovedOverlayChunks({RO_RAG_OVERLAY_PATH:file}).length,0);
+  } finally { fs.rmSync(dir,{recursive:true,force:true}); }
+});
+test("migration includes missing release ledger, tenant RLS and revocation hooks", () => {
+  const sql = fs.readFileSync(new URL("../db/migrations/20261228_rcls_v1.sql",import.meta.url),"utf8");
+  assert.match(sql,/CREATE TABLE IF NOT EXISTS rcls\.knowledge_release_events/);
+  assert.match(sql,/CREATE TABLE IF NOT EXISTS rcls\.training_dataset_reviews/);
+  assert.match(sql,/FORCE ROW LEVEL SECURITY/);
+  assert.match(sql,/immutable_consent_history/);
+  assert.match(sql,/encrypted_content BYTEA/);
+});
