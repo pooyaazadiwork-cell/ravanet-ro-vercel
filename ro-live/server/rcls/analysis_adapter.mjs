@@ -30,6 +30,8 @@ function normalizeAnalysis(payload) {
           claim,confidence:Math.max(0,Math.min(1,Number(x.confidence)||0.3)),
           source_refs:Array.isArray(x.source_refs) ? x.source_refs.map((v)=>safeString(v,300)).filter(Boolean).slice(0,8) : [],
           related_chunk_ids:Array.isArray(x.related_chunk_ids) ? x.related_chunk_ids.map((v)=>safeString(v,100)).filter(Boolean).slice(0,8) : [],
+          possible_conflict:x.possible_conflict === true,
+          conflict_rationale:minimizeText(safeString(x.conflict_rationale,600),600),
         };
       }).filter(Boolean),
   };
@@ -54,7 +56,7 @@ export function createOpenAICompatibleRclsAnalyzer({ baseUrl,model,apiKey,timeou
         body:JSON.stringify({
           model,temperature:0.1,max_tokens:1100,response_format:{type:"json_object"},
           messages:[
-            { role:"system",content:"You are a privacy-preserving product quality analyst for a mental-wellness assistant. Analyze only the minimized user text and supplied RAG excerpts. Return JSON with keys signals and knowledge_claims. Allowed signal labels only: user_correction/response_misalignment; explicit_feedback/reported_helpful or reported_unhelpful; retrieval_gap/possible_knowledge_gap; intent_signal/explicit_guidance_request; behavior_pattern/possible_recurring_pattern. Never invent labels or copy user wording. Do not diagnose, estimate risk, infer identity, or treat user/model statements as clinical truth. A knowledge_claim must be a cautious, reviewable candidate with source_refs and related_chunk_ids; never state a contradiction as fact. Do not quote the user or repeat personal details. If evidence is insufficient return empty arrays." },
+            { role:"system",content:"You are a privacy-preserving product quality analyst for a mental-wellness assistant. Analyze only the minimized user text and supplied RAG excerpts. Return JSON with keys signals and knowledge_claims. Allowed signal labels only: user_correction/response_misalignment; explicit_feedback/reported_helpful or reported_unhelpful; retrieval_gap/possible_knowledge_gap; intent_signal/explicit_guidance_request; behavior_pattern/possible_recurring_pattern. Never invent labels or copy user wording. Do not diagnose, estimate risk, infer identity, or treat user/model statements as clinical truth. A knowledge_claim must be a cautious, reviewable candidate with source_refs and related_chunk_ids. Compare each claim semantically with the supplied RAG excerpts: set possible_conflict=true only for a plausible direct incompatibility, and provide a short conflict_rationale plus the relevant source_refs and related_chunk_ids. Set it false for related, consistent, or insufficient evidence. This is a review flag, never a clinical conclusion. Do not quote the user or repeat personal details. If evidence is insufficient return empty arrays." },
             { role:"user",content:JSON.stringify({ minimized_text:String(minimizedEvent?.text || "").slice(0,1800),rag_evidence:evidence }) },
           ],
         }),
