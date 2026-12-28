@@ -44,6 +44,7 @@ CREATE TABLE IF NOT EXISTS rcls.knowledge_releases (
   approved_by TEXT,
   clinician_reviewed_by TEXT,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  expires_at TIMESTAMPTZ NOT NULL DEFAULT (now() + interval '180 days'),
   approved_at TIMESTAMPTZ,
   activated_at TIMESTAMPTZ
 );
