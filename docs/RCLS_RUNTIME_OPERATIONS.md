@@ -107,4 +107,4 @@ The provider adapter and training-run lifecycle are implemented, but no provider
 - revoked/expired user lineage invalidates encrypted datasets that include that user;
 - model releases with revoked training lineage are flagged as rolled back in RCLS records, but provider-side rollback remains an operator action.
 
-Before enabling RCLS in production, run the migration in staging, test all four role tokens, test consent grant/revoke propagation, verify the dataset encryption key backup/rotation procedure, configure a retention schedule, and complete security/privacy/clinical review.
+Before enabling RCLS in production, run the migration in staging, verify tenant-scope rejection for mismatched IDs, test all four role tokens, test consent grant/revoke propagation, verify the dataset encryption key backup/rotation procedure, configure a retention schedule, and complete security/privacy/clinical review.
