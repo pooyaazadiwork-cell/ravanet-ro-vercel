@@ -54,7 +54,10 @@ export function buildTrainingDataset({
     counts.train>0 && counts.validation>0 && counts.test>0;
   const manifest = {
     schemaVersion:1,version,tenantId:String(tenantId),policyVersion,splitStrategy:"user_disjoint",
-    counts,eligibleForTraining:eligible,minimumExamples:requiredExamples,minimumUniqueUsers:requiredUsers,
+    counts,eligibleForTraining:eligible,
+    minimumExamples:requiredExamples,minimumUniqueUsers:requiredUsers,
+    minimumFineTuningExamples:1000,minimumFineTuningUsers:50,
+    fineTuningReady:eligible && counts.total>=1000 && counts.uniqueUsers>=50,
     lineage:accepted.map((x)=>({exampleId:x.id,sourceRef:x.sourceRef,userRefHash:x.userRefHash})),
     createdAt:new Date().toISOString(),
   };
