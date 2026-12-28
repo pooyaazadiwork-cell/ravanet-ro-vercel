@@ -84,7 +84,7 @@ export function createPostgresRclsRepository(pool) {
           const { rows: revoked } = await db.query(
             `UPDATE rcls.training_datasets SET status='revoked',encrypted_content=NULL,encryption_iv=NULL,encryption_tag=NULL
              WHERE status IN ('draft','privacy_review','clinical_review','approved','exported')
-             AND manifest->'lineage' @> jsonb_build_array(jsonb_build_object('userRefHash',$1))
+             AND manifest->'lineage' @> jsonb_build_array(jsonb_build_object('userRefHash',$1::text))
              RETURNING id`,
             [input.userRefHash],
           );
@@ -233,7 +233,7 @@ export function createPostgresRclsRepository(pool) {
           const { rows } = await db.query(
             `UPDATE rcls.training_datasets SET status='revoked',encrypted_content=NULL,encryption_iv=NULL,encryption_tag=NULL
              WHERE status IN ('draft','privacy_review','clinical_review','approved','exported')
-             AND manifest->'lineage' @> jsonb_build_array(jsonb_build_object('exampleId',$1)) RETURNING id`,
+             AND manifest->'lineage' @> jsonb_build_array(jsonb_build_object('exampleId',$1::text)) RETURNING id`,
             [String(example.id)],
           );
           revokedDatasets.push(...rows);
