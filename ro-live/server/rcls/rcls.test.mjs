@@ -535,3 +535,43 @@ test("persisted source and signal fingerprints use domain-separated HMACs", () =
     value:event.messages[0].content,secret:KEY,purpose:"signal-evidence",
   }));
 });
+
+test("model-derived signals and claims are allowlisted and privacy-sanitized before storage", async () => {
+  const stored=[],conflicts=[];
+  const repository={
+    listConsent:async()=>[{purpose:"quality_analysis",granted:true,recorded_at:new Date().toISOString()}],
+    claimNextObservation:async()=>({id:"obs-model-1",user_ref_hash:"subject-hash",minimized_payload:{text:"I need a practical next step."}}),
+    upsertCandidate:async(input)=>{stored.push(input);return {id:"candidate-"+stored.length};},
+    getActiveReleaseId:async()=>"release-1",
+    createConflict:async(input)=>{conflicts.push(input);return {id:"conflict-1"};},
+    finishObservation:async()=>true,
+  };
+  const service=createRclsService({
+    repository,identitySecret:KEY,
+    getKnowledgeChunks:()=>[],
+    retrieveKnowledge:async()=>[{id:"chunk-1",title:"CBT overview",source_ids:["source-1"],text:"Thought records can support reflection."}],
+    analyze:async()=>({
+      signals:[
+        {type:"explicit_feedback",label:"reported_helpful",weight:0.8},
+        {type:"private_signal",label:"phone-09121234567",weight:1},
+      ],
+      claims:[
+        {
+          claim:"The user 09121234567 should try this intervention.",
+          related_chunk_ids:["chunk-1"],source_refs:["source-1"],
+          possible_conflict:true,confidence:0.9,
+          conflict_rationale:"password=should-not-be-stored",unexpected_private_field:"leak",
+        },
+      ],
+    }),
+  });
+  const result=await service.analyzeNext({tenantId:TENANT});
+  assert.equal(result.processed,true);
+  assert.equal(stored.some((x)=>x.candidateType==="private_signal"),false);
+  const claim=stored.find((x)=>x.candidateType==="knowledge_claim");
+  assert.ok(claim);
+  assert.doesNotMatch(JSON.stringify(claim.payload),/09121234567|password=|unexpected_private_field/);
+  assert.equal(claim.payload.conflict_rationale,"Model-assisted inconsistency candidate; human review required.");
+  assert.equal(conflicts.length,1);
+  assert.doesNotMatch(JSON.stringify(conflicts[0]),/09121234567|password=/);
+});
