@@ -9,6 +9,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { createHash } from "node:crypto";
+import { loadApprovedOverlayChunks } from "./overlay_loader.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const FILES = ["policy", "safety", "clinical", "core", "skills", "product", "iran", "evidence", "advanced"];
@@ -99,6 +100,7 @@ function loadChunks() {
       });
     }
   }
+  all.push(...loadApprovedOverlayChunks());
   const seen = new Set();
   return all.filter((chunk) => {
     if (!chunk?.id || !chunk?.title || !chunk?.text || seen.has(chunk.id)) return false;
