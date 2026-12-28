@@ -26,6 +26,11 @@ test("RCLS migration, tenant RLS, consent, conflict queue and training flow work
     appPool=new Pool({connectionString:appUrl.toString(),max:4});
     const repository=createPostgresRclsRepository(appPool);
 
+    const nonceExpiry=new Date(Date.now()+60_000).toISOString();
+    assert.equal(await repository.consumeAuthNonce({tenantId:TENANT,nonce:"nonce-integration-0001",expiresAt:nonceExpiry}),true);
+    assert.equal(await repository.consumeAuthNonce({tenantId:TENANT,nonce:"nonce-integration-0001",expiresAt:nonceExpiry}),false);
+    assert.equal(await repository.consumeAuthNonce({tenantId:OTHER_TENANT,nonce:"nonce-integration-0001",expiresAt:nonceExpiry}),true);
+
     await repository.recordConsent({
       tenantId:TENANT,userRefHash:"subject-hash-1",purpose:"quality_analysis",
       granted:true,policyVersion:"test-policy-v1",
@@ -159,6 +164,8 @@ test("RCLS migration, tenant RLS, consent, conflict queue and training flow work
     assert.equal(hidden.rows.length,0,"FORCE RLS must deny reads without tenant context");
     const hiddenDatasets=await appPool.query("SELECT id FROM rcls.training_datasets");
     assert.equal(hiddenDatasets.rows.length,0,"encrypted datasets must be hidden without tenant context");
+    const hiddenNonces=await appPool.query("SELECT nonce FROM rcls.auth_nonces");
+    assert.equal(hiddenNonces.rows.length,0,"auth replay nonces must be tenant-isolated");
     const scoped=await appPool.connect();
     try {
       await scoped.query("BEGIN");
@@ -167,6 +174,8 @@ test("RCLS migration, tenant RLS, consent, conflict queue and training flow work
       assert.equal(own.rows.length,1);
       const ownDataset=await scoped.query("SELECT id FROM rcls.training_datasets");
       assert.equal(ownDataset.rows.length,1);
+      const ownNonce=await scoped.query("SELECT nonce FROM rcls.auth_nonces");
+      assert.equal(ownNonce.rows.length,1);
       const other=await scoped.query("SELECT id FROM rcls.consent_records WHERE tenant_id=$1",[OTHER_TENANT]);
       assert.equal(other.rows.length,0,"tenant RLS must hide another tenant's consent");
       await scoped.query("ROLLBACK");
