@@ -1,6 +1,5 @@
 function required(value, name) {
   if (!value) throw new TypeError(name + "_required");
-  return value;
 }
 
 export function createPostgresRclsRepository(pool) {
@@ -74,19 +73,21 @@ export function createPostgresRclsRepository(pool) {
           [tenantId],
         );
         if (!rows[0]) return null;
-        await db.query("UPDATE rcls.learning_observations SET analysis_status='held' WHERE id=$1", [rows[0].id]);
+        await db.query("UPDATE rcls.learning_observations SET analysis_status='processing' WHERE id=$1", [rows[0].id]);
         return rows[0];
       });
     },
 
-    async finishObservation(id, status, reason = null) {
+    async finishObservation(id, tenantId, status) {
       if (!["processed","rejected","held"].includes(status)) throw new TypeError("invalid_observation_status");
-      const { rows } = await pool.query(
-        "UPDATE rcls.learning_observations SET analysis_status=$2 WHERE id=$1 RETURNING id",
-        [id,status],
-      );
-      if (!rows[0]) throw new Error("observation_not_found");
-      return rows[0];
+      return tenantTransaction(tenantId, async (db) => {
+        const { rows } = await db.query(
+          "UPDATE rcls.learning_observations SET analysis_status=$3 WHERE id=$1 AND tenant_id=$2 RETURNING id",
+          [id,tenantId,status],
+        );
+        if (!rows[0]) throw new Error("observation_not_found");
+        return rows[0];
+      });
     },
 
     async upsertCandidate(input) {
