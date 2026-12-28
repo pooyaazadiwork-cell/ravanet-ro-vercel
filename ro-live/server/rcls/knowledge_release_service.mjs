@@ -1,12 +1,19 @@
 import { buildKnowledgeRelease, assertReleaseTransition } from "./knowledge_releases.mjs";
 
-export function createKnowledgeReleaseService(repository) {
+export function createKnowledgeReleaseService(repository,{ getKnownSourceIds = () => [] } = {}) {
   return {
     async draft({ version,parentReleaseId = null,entries,reviewer,rationale }) {
-      const release = buildKnowledgeRelease({ version,parentVersion: parentReleaseId,entries,reviewer,rationale });
-      const parent = parentReleaseId || await repository.getActiveReleaseId();
+      const known = new Set(getKnownSourceIds());
+      for (const entry of entries || []) {
+        for (const sourceRef of entry?.sourceRefs || []) {
+          if (!known.has(String(sourceRef))) throw new Error("unknown_source_reference:" + String(sourceRef));
+        }
+      }
+      const parentId = parentReleaseId || await repository.getActiveReleaseId();
+      const parentVersion = parentId ? await repository.getReleaseVersion(parentId) : null;
+      const release = buildKnowledgeRelease({ version,parentVersion,entries,reviewer,rationale });
       return repository.createKnowledgeRelease({
-        version,parentReleaseId:parent,manifest:release.manifest,sha256:release.sha256,
+        version,parentReleaseId:parentId,manifest:release.manifest,sha256:release.sha256,
         actorRef:reviewer.ref,actorRole:reviewer.role,
       });
     },
@@ -21,10 +28,20 @@ export function createKnowledgeReleaseService(repository) {
       const current = await repository.getReleaseState(releaseId);
       if (!current) throw new Error("release_not_found");
       assertReleaseTransition({ from:current.status,to:"active",actorRole });
+      const previousId = await repository.getActiveReleaseId();
       const activated = await repository.appendReleaseEvent({
         releaseId,status:"active",actorRef,actorRole,
         rationale:String(rationale || "Approved release activated").slice(0,2000),
       });
+      if (previousId && previousId !== releaseId) {
+        const previous = await repository.getReleaseState(previousId);
+        if (previous?.status === "active") {
+          await repository.appendReleaseEvent({
+            releaseId:previousId,status:"retired",actorRef,actorRole,
+            rationale:"Superseded by " + releaseId,
+          });
+        }
+      }
       const activeId = await repository.getActiveReleaseId();
       if (activeId !== releaseId) throw new Error("release_activation_verification_failed");
       return activated;
