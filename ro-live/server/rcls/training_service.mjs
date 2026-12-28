@@ -30,18 +30,22 @@ export function createTrainingService(repository,{ encryptionKey = process.env.R
 
     async buildDataset({ tenantId,version,policyVersion,minimumExamples = 100,minimumUniqueUsers = 20 }) {
       const encryptedRows = await repository.listApprovedTrainingExamples(tenantId);
-      const examples = encryptedRows.flatMap((row) => {
+      const examples = [];
+      for (const row of encryptedRows) {
+        let payload;
         try {
-          const payload = JSON.parse(decryptDataset({
+          payload = JSON.parse(decryptDataset({
             encrypted_content:row.encrypted_payload,encryption_iv:row.encryption_iv,encryption_tag:row.encryption_tag,
           },encryptionKey));
-          return [{
-            id:row.id,userRefHash:row.user_ref_hash,sourceRef:row.sourceRef,
-            reviewStatus:row.reviewStatus,trainingConsent:row.trainingConsent,
-            input:payload.input,output:payload.output,
-          }];
-        } catch { return []; }
-      });
+        } catch {
+          throw new Error("training_example_decryption_failed:" + row.id);
+        }
+        examples.push({
+          id:row.id,userRefHash:row.user_ref_hash,sourceRef:row.sourceRef,
+          reviewStatus:row.reviewStatus,trainingConsent:row.trainingConsent,
+          input:payload.input,output:payload.output,
+        });
+      }
       const built = buildTrainingDataset({ examples,version,policyVersion,minimumExamples,minimumUniqueUsers });
       if (!built.manifest.eligibleForTraining) {
         return { eligible:false,manifest:built.manifest,rejected:built.rejected };
