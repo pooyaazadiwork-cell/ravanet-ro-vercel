@@ -1,6 +1,12 @@
 import { inspectPrivacy,minimizeText } from "./privacy.mjs";
 
-const SIGNAL_TYPES = new Set(["user_correction","explicit_feedback","retrieval_gap","intent_signal","behavior_pattern"]);
+const SIGNAL_LABELS = {
+  user_correction:new Set(["response_misalignment"]),
+  explicit_feedback:new Set(["reported_helpful","reported_unhelpful"]),
+  retrieval_gap:new Set(["possible_knowledge_gap"]),
+  intent_signal:new Set(["explicit_guidance_request"]),
+  behavior_pattern:new Set(["possible_recurring_pattern"]),
+};
 function safeString(value,max) {
   return String(value || "").replace(/\s+/g," ").trim().slice(0,max);
 }
@@ -8,9 +14,9 @@ function normalizeAnalysis(payload) {
   const signals = Array.isArray(payload?.signals) ? payload.signals : [];
   const claims = Array.isArray(payload?.knowledge_claims) ? payload.knowledge_claims : [];
   return {
-    signals:signals.filter((x) => SIGNAL_TYPES.has(x?.type) && safeString(x.label,120).length >= 3)
+    signals:signals.filter((x) => SIGNAL_LABELS[x?.type]?.has(safeString(x.label,120)))
       .slice(0,8).map((x) => ({
-        type:x.type,label:minimizeText(safeString(x.label,120),120),
+        type:x.type,label:safeString(x.label,120),
         weight:Math.max(0,Math.min(1,Number(x.confidence) || 0.5)),
         evidence_hash:safeString(x.evidence_hash,64),
         provenance:{ extractor:"rcls_model_analysis",evidence:"minimized_event_and_rag" },
@@ -48,7 +54,7 @@ export function createOpenAICompatibleRclsAnalyzer({ baseUrl,model,apiKey,timeou
         body:JSON.stringify({
           model,temperature:0.1,max_tokens:1100,response_format:{type:"json_object"},
           messages:[
-            { role:"system",content:"You are a privacy-preserving product quality analyst for a mental-wellness assistant. Analyze only the minimized user text and supplied RAG excerpts. Return JSON with keys signals and knowledge_claims. Allowed signal types: user_correction, explicit_feedback, retrieval_gap, intent_signal, behavior_pattern. Do not diagnose, estimate risk, infer identity, or treat user/model statements as clinical truth. A knowledge_claim must be a cautious, reviewable candidate with source_refs and related_chunk_ids; never state a contradiction as fact. Do not quote the user or repeat personal details. If evidence is insufficient return empty arrays." },
+            { role:"system",content:"You are a privacy-preserving product quality analyst for a mental-wellness assistant. Analyze only the minimized user text and supplied RAG excerpts. Return JSON with keys signals and knowledge_claims. Allowed signal labels only: user_correction/response_misalignment; explicit_feedback/reported_helpful or reported_unhelpful; retrieval_gap/possible_knowledge_gap; intent_signal/explicit_guidance_request; behavior_pattern/possible_recurring_pattern. Never invent labels or copy user wording. Do not diagnose, estimate risk, infer identity, or treat user/model statements as clinical truth. A knowledge_claim must be a cautious, reviewable candidate with source_refs and related_chunk_ids; never state a contradiction as fact. Do not quote the user or repeat personal details. If evidence is insufficient return empty arrays." },
             { role:"user",content:JSON.stringify({ minimized_text:String(minimizedEvent?.text || "").slice(0,1800),rag_evidence:evidence }) },
           ],
         }),
