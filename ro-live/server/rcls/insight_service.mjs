@@ -1,5 +1,5 @@
 import { requireConsent } from "./consent.mjs";
-import { minimizeConversation, sha256 } from "./privacy.mjs";
+import { minimizeConversation,sha256 } from "./privacy.mjs";
 import { extractInteractionSignals } from "./insight_extractor.mjs";
 import { compareCandidateToRag } from "./contradiction_detector.mjs";
 import { hashUserReference } from "./identity.mjs";
@@ -10,22 +10,23 @@ export function createRclsService({
   clock = () => new Date(),
 }) {
   if (!repository) throw new TypeError("rcls_repository_required");
+  const capture = async ({ tenantId,userRefHash,purpose = "quality_analysis",event }) => {
+    if (purpose !== "quality_analysis") throw new Error("capture_pipeline_only_accepts_quality_analysis_consent");
+    await requireConsent(repository,{ tenantId,userRefHash },purpose);
+    const minimized = minimizeConversation(event);
+    if (!minimized.allowed) return { accepted:false,reason:minimized.reason };
+    const observation = await repository.insertObservation({
+      tenantId,userRefHash,purpose,payload:minimized.payload,
+      sourceEventHash:minimized.payload.source_hash,createdAt:clock().toISOString(),
+    });
+    return { accepted:true,observationId:observation.id };
+  };
   return {
     async captureForSubject({ tenantId,authenticatedSubjectId,event }) {
       const userRefHash = hashUserReference({ tenantId,subjectId:authenticatedSubjectId,secret:identitySecret });
-      return this.capture({ tenantId,userRefHash,purpose:"quality_analysis",event });
+      return capture({ tenantId,userRefHash,purpose:"quality_analysis",event });
     },
-    async capture({ tenantId,userRefHash,purpose = "quality_analysis",event }) {
-      if (purpose !== "quality_analysis") throw new Error("capture_pipeline_only_accepts_quality_analysis_consent");
-      await requireConsent(repository,{ tenantId,userRefHash },purpose);
-      const minimized = minimizeConversation(event);
-      if (!minimized.allowed) return { accepted:false,reason:minimized.reason };
-      const observation = await repository.insertObservation({
-        tenantId,userRefHash,purpose,payload:minimized.payload,
-        sourceEventHash:minimized.payload.source_hash,createdAt:clock().toISOString(),
-      });
-      return { accepted:true,observationId:observation.id };
-    },
+    capture,
 
     async analyzeNext({ tenantId }) {
       const observation = await repository.claimNextObservation(tenantId);
@@ -36,7 +37,7 @@ export function createRclsService({
         let modelAnalysis = { signals:[],claims:[] };
         let modelAnalysisFailed = false;
         if (analyze) {
-          try { modelAnalysis = await analyze(observation.minimized_payload,ragHits); }
+          try { modelAnalysis = await analyze(observation.minimized_payload,ragHits) || modelAnalysis; }
           catch { modelAnalysisFailed = true; }
         }
         const fallbackSignals = extractInteractionSignals(observation.minimized_payload);
@@ -51,27 +52,32 @@ export function createRclsService({
         for (const signal of signalMap.values()) {
           const candidate = await repository.upsertCandidate({
             candidateKey:[observation.id,signal.type,signal.label].join(":"),
-            candidateType:signal.type,
-            payload:signal,
+            candidateType:signal.type,payload:signal,
             provenance:{ observationId:observation.id,extractor:analyze && !modelAnalysisFailed ? "rcls_hybrid_v1" : "rcls_rules_v1" },
           });
           candidates.push(candidate);
         }
         const releaseId = await repository.getActiveReleaseId();
+        const availableChunkIds = new Set(ragHits.map((chunk)=>chunk.id));
+        const availableSourceIds = new Set(ragHits.flatMap((chunk)=>chunk.source_ids || []));
         for (const proposed of modelAnalysis.claims || []) {
+          const groundedClaim = {
+            ...proposed,
+            related_chunk_ids:(proposed.related_chunk_ids || []).filter((id)=>availableChunkIds.has(id)),
+            source_refs:(proposed.source_refs || []).filter((id)=>availableSourceIds.has(id)),
+          };
           const candidate = await repository.upsertCandidate({
-            candidateKey:[observation.id,"knowledge_claim",sha256(proposed.claim)].join(":"),
+            candidateKey:[observation.id,"knowledge_claim",sha256(groundedClaim.claim)].join(":"),
             candidateType:"knowledge_claim",
-            payload:{ ...proposed,reviewStatus:"proposed",notClinicalTruth:true },
+            payload:{ ...groundedClaim,reviewStatus:"proposed",notClinicalTruth:true },
             provenance:{ observationId:observation.id,extractor:"rcls_model_analysis",requiresHumanReview:true },
           });
           candidates.push(candidate);
-          const comparison = compareCandidateToRag({ claim:proposed.claim },ragHits);
+          const comparison = compareCandidateToRag({ claim:groundedClaim.claim },ragHits);
           if (releaseId) for (const conflict of comparison.conflicts) {
             await repository.createConflict({
-              candidateId:candidate.id,releaseId,
-              ...conflict,
-              source_refs:proposed.source_refs || [],
+              candidateId:candidate.id,releaseId,...conflict,
+              source_refs:groundedClaim.source_refs || [],
             });
           }
         }
