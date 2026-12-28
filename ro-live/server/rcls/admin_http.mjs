@@ -133,6 +133,13 @@ export function createRclsAdminHandler({
         });
         json(res,200,{items}); return true;
       }
+      if (req.method === "GET" && url.pathname === "/api/admin/rcls/training/examples") {
+        requireRole(role,["privacy_reviewer","clinical_reviewer"]);
+        const items = await trainingService.listPendingExamples({
+          tenantId,limit:url.searchParams.get("limit") || 50,
+        });
+        json(res,200,{items}); return true;
+      }
       const exampleMatch = url.pathname.match(/^\/api\/admin\/rcls\/training\/examples\/([0-9a-f-]+)\/review$/i);
       if (req.method === "POST" && exampleMatch) {
         requireRole(role,["privacy_reviewer","clinical_reviewer"]);
