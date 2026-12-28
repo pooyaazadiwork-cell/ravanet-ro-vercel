@@ -12,11 +12,19 @@ const ENCRYPTION_KEY=Buffer.alloc(32,11).toString("base64");
 test("RCLS migration, tenant RLS, consent, conflict queue and training flow work on PostgreSQL", async (t) => {
   const connectionString=process.env.RCLS_TEST_DATABASE_URL || process.env.DATABASE_URL;
   if(!connectionString) { t.skip("RCLS_TEST_DATABASE_URL is not configured"); return; }
-  const pool=new Pool({connectionString,max:4});
+  const adminPool=new Pool({connectionString,max:2});
+  let appPool=null;
   try {
     const migration=fs.readFileSync(new URL("../db/migrations/20261228_rcls_v1.sql",import.meta.url),"utf8");
-    await pool.query(migration);
-    const repository=createPostgresRclsRepository(pool);
+    await adminPool.query(migration);
+    await adminPool.query("CREATE ROLE rcls_app_test LOGIN PASSWORD 'rcls_app_test' NOSUPERUSER NOBYPASSRLS");
+    await adminPool.query("GRANT USAGE ON SCHEMA rcls TO rcls_app_test");
+    await adminPool.query("GRANT ALL PRIVILEGES ON ALL TABLES IN SCHEMA rcls TO rcls_app_test");
+    await adminPool.query("GRANT USAGE,SELECT ON ALL SEQUENCES IN SCHEMA rcls TO rcls_app_test");
+    const appUrl=new URL(connectionString);
+    appUrl.username="rcls_app_test";appUrl.password="rcls_app_test";
+    appPool=new Pool({connectionString:appUrl.toString(),max:4});
+    const repository=createPostgresRclsRepository(appPool);
 
     await repository.recordConsent({
       tenantId:TENANT,userRefHash:"subject-hash-1",purpose:"quality_analysis",
@@ -93,9 +101,9 @@ test("RCLS migration, tenant RLS, consent, conflict queue and training flow work
     const approved=await repository.listApprovedTrainingExamples(TENANT);
     assert.equal(approved.length,1);
 
-    const hidden=await pool.query("SELECT id FROM rcls.learning_observations");
+    const hidden=await appPool.query("SELECT id FROM rcls.learning_observations");
     assert.equal(hidden.rows.length,0,"FORCE RLS must deny reads without tenant context");
-    const scoped=await pool.connect();
+    const scoped=await appPool.connect();
     try {
       await scoped.query("BEGIN");
       await scoped.query("SELECT set_config('app.tenant_id',$1,true)",[TENANT]);
@@ -106,6 +114,7 @@ test("RCLS migration, tenant RLS, consent, conflict queue and training flow work
       await scoped.query("ROLLBACK");
     } finally { scoped.release(); }
   } finally {
-    await pool.end();
+    if(appPool) await appPool.end();
+    await adminPool.end();
   }
 });
