@@ -2,12 +2,17 @@ import { createPostgresRclsRepository } from "./postgres_repository.mjs";
 import { createRclsService } from "./insight_service.mjs";
 import { createTrainingService } from "./training_service.mjs";
 import { createKnowledgeReleaseService } from "./knowledge_release_service.mjs";
+import { createConsentService } from "./consent_service.mjs";
+import { createRetentionService } from "./retention_service.mjs";
 import { createRclsAdminHandler } from "./admin_http.mjs";
 import { getKnowledgeChunks } from "../rag/retrieve.mjs";
 
 export async function initializeRclsRuntime({ env = process.env } = {}) {
   if (env.RCLS_ENABLED !== "true") return { enabled:false,reason:"disabled_by_default" };
   if (!env.DATABASE_URL) return { enabled:false,reason:"database_url_missing" };
+  if (Buffer.from(String(env.RCLS_IDENTITY_HMAC_KEY || ""),"base64").length < 32) {
+    return { enabled:false,reason:"identity_hmac_key_missing_or_weak" };
+  }
   const tokens = {
     admin:env.RCLS_ADMIN_TOKEN,
     clinical_reviewer:env.RCLS_CLINICAL_REVIEW_TOKEN,
@@ -26,20 +31,23 @@ export async function initializeRclsRuntime({ env = process.env } = {}) {
     ssl:env.RCLS_PG_SSL === "true" ? { rejectUnauthorized:true } : false,
   });
   const repository = createPostgresRclsRepository(pool);
-  const service = createRclsService({ repository,getKnowledgeChunks });
+  const service = createRclsService({ repository,getKnowledgeChunks,identitySecret:env.RCLS_IDENTITY_HMAC_KEY });
   const trainingService = createTrainingService(repository,{ encryptionKey:env.RCLS_DATASET_ENCRYPTION_KEY });
   const releaseService = createKnowledgeReleaseService(repository);
+  const consentService = createConsentService(repository,{ identitySecret:env.RCLS_IDENTITY_HMAC_KEY });
+  const retentionService = createRetentionService(repository);
   try {
     await pool.query("SELECT 1 FROM rcls.consent_records LIMIT 0");
     await pool.query("SELECT 1 FROM rcls.knowledge_release_events LIMIT 0");
+    await pool.query("SELECT 1 FROM rcls.training_dataset_reviews LIMIT 0");
   } catch (error) {
     await pool.end();
     return { enabled:false,reason:"schema_not_ready",detail:String(error?.message || error).slice(0,160) };
   }
   return {
     enabled:true,
-    handle:createRclsAdminHandler({ repository,service,trainingService,releaseService,tokens }),
-    service,trainingService,releaseService,repository,
+    handle:createRclsAdminHandler({ repository,service,trainingService,releaseService,retentionService,tokens }),
+    service,trainingService,releaseService,consentService,retentionService,repository,
     async close(){ await pool.end(); },
   };
 }
