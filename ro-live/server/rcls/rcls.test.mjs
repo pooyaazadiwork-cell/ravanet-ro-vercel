@@ -22,6 +22,7 @@ import { createKnowledgeReleaseService } from "./knowledge_release_service.mjs";
 import { createFineTuningAdapter } from "./fine_tuning_adapter.mjs";
 import { createTrainingRunService } from "./training_run_service.mjs";
 import { createRclsAdminHandler } from "./admin_http.mjs";
+import { createAggregateService } from "./aggregate_service.mjs";
 
 const KEY = Buffer.alloc(32,7).toString("base64");
 const TENANT = "10000000-0000-4000-8000-000000000001";
@@ -271,6 +272,25 @@ test("admin reviewer identity comes from the configured role token", async () =>
   assert.equal(decision.reviewerRole,"clinical_reviewer");
   assert.equal(decision.reviewerRef,"clinical-identity");
   assert.notEqual(decision.reviewerRef,"spoofed-client-name");
+});
+test("cross-user aggregation enforces privacy thresholds and stores no user identifiers", async () => {
+  let stored = null;
+  const repository = {
+    listSignalAggregates:async(input)=>{
+      assert.equal(input.minimumUsers,5);
+      assert.equal(input.windowDays,7);
+      return [{candidate_type:"behavior_pattern",label:"repeated_overwhelm",observations:18,distinct_users:7,window_start:"2026-12-21"}];
+    },
+    upsertAggregateCandidate:async(input)=>{stored=input;return {id:"aggregate-1",status:"proposed"};},
+  };
+  const service = createAggregateService(repository);
+  const result = await service.aggregate({tenantId:TENANT,windowDays:3,minimumUsers:2});
+  assert.equal(result.signals,1);
+  assert.equal(result.candidates[0].status,"proposed");
+  assert.equal(stored.candidateType,"aggregate_pattern");
+  assert.equal(stored.payload.distinctUsers,7);
+  assert.equal(JSON.stringify(stored).includes("userRefHash"),false);
+  assert.equal(JSON.stringify(stored).includes("rawText"),false);
 });
 test("RCLS capture requires consent and never stores a crisis event", async () => {
   let inserted = 0;
