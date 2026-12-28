@@ -1,12 +1,12 @@
 import { createHash } from "node:crypto";
 
 const CRISIS = /(خودکشی|خودآسیبی|خودآزاری|آسیب به خود|نمی.?خواهم زنده|نمی.?خوام زنده|به زندگی پایان|suicid|self.?harm|kill myself)/i;
-const SECRET = /(bearer\\s+[a-z0-9._~+\\/-]+=*|api[_-]?key\\s*[:=]|password\\s*[:=]|secret\\s*[:=])/i;
+const SECRET = /(bearer\s+[a-z0-9._~+\/-]+=*|api[_-]?key\s*[:=]|password\s*[:=]|secret\s*[:=])/i;
 const PII_PATTERNS = [
-  /[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}/gi,
-  /(?:\\+?\\d[\\d\\s().-]{7,}\\d)/g,
-  /https?:\\/\\/\\S+/gi,
-  /(?:\\b\\d{1,3}\\.){3}\\d{1,3}\\b/g,
+  /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi,
+  /(?:\+?\d[\d\s().-]{7,}\d)/g,
+  /https?:\/\/\\S+/gi,
+  /(?:\b\d{1,3}\.){3}\d{1,3}\b/g,
 ];
 
 export function sha256(value) {
@@ -24,8 +24,8 @@ export function inspectPrivacy(text) {
 export function minimizeText(text, maxChars = 1200) {
   let value = String(text || "").normalize("NFKC");
   for (const pattern of PII_PATTERNS) value = value.replace(pattern, "[REDACTED]");
-  value = value.replace(/(?:خیابان|کوچه|پلاک|واحد|آدرس)\\s*[^،؛.\\n]{3,}/gi, "[LOCATION_REDACTED]");
-  value = value.replace(/\\s+/g, " ").trim();
+  value = value.replace(/(?:خیابان|کوچه|پلاک|واحد|آدرس)\s*[^،؛.\\n]{3,}/gi, "[LOCATION_REDACTED]");
+  value = value.replace(/\s+/g, " ").trim();
   return value.slice(0, Math.max(0, Math.min(Number(maxChars) || 1200, 4000)));
 }
 
@@ -43,7 +43,7 @@ export function minimizeConversation(event) {
     payload: {
       text: minimized,
       message_count: userMessages.length,
-      language_hint: /[\\u0600-\\u06FF]/.test(minimized) ? "fa" : "other",
+      language_hint: /[\u0600-\u06FF]/.test(minimized) ? "fa" : "other",
       source_hash: sha256(messages.map((m) => m?.content || m?.text || "").join("|")),
       minimized_at: new Date().toISOString(),
     },
