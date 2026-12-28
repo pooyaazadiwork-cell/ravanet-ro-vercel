@@ -60,9 +60,9 @@ Consent revocation is append-only. It blocks and redacts queued quality observat
 All endpoints require `Authorization: Bearer <role-token>`. Tokens are separate by role and must not be sent to the browser. Reviewer identities are bound to server-side token configuration; client-supplied reviewer names are ignored. Provision distinct human identities for privacy, clinical and model-owner approvals. The reviewer reference is configured server-side beside each role token; client-supplied names are ignored.
 
 - `GET /api/admin/rcls/conflicts?status=open`
-- `GET /api/admin/rcls/candidates?status=proposed`\n- `GET /api/admin/rcls/aggregates?tenantId=...`\n- `POST /api/admin/rcls/worker/aggregate` with `{ "tenantId": "...", "windowDays": 30, "minimumUsers": 5 }`
-- `POST /api/admin/rcls/worker/analyze` with `{ "tenantId": "..." }`
-- `POST /api/admin/rcls/worker/retention` with `{ "tenantId": "..." }`
+- `GET /api/admin/rcls/candidates?status=proposed`\n- `GET /api/admin/rcls/aggregates?windowDays=30&minimumUsers=5`\n- `POST /api/admin/rcls/worker/aggregate` with `{ "windowDays": 30, "minimumUsers": 5 }`
+- `POST /api/admin/rcls/worker/analyze` (empty JSON body)
+- `POST /api/admin/rcls/worker/retention` (empty JSON body)
 - `POST /api/admin/rcls/conflicts/{id}/decision`
 - `POST /api/admin/rcls/candidates/{id}/decision`
 - `POST /api/admin/rcls/releases`
