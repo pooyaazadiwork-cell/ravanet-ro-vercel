@@ -101,14 +101,48 @@ test("RCLS migration, tenant RLS, consent, conflict queue and training flow work
     const approved=await repository.listApprovedTrainingExamples(TENANT);
     assert.equal(approved.length,1);
 
+    const dataset=await repository.saveTrainingDataset({
+      version:"rcls-integration-dataset-v1",
+      manifest:{tenantId:TENANT,counts:{total:1,uniqueUsers:1}},
+      contentSha256:"b".repeat(64),consentAudit:{policyVersion:"training-policy-v1"},
+      encrypted:{ciphertext:Buffer.from("encrypted"),iv:Buffer.alloc(12,1),tag:Buffer.alloc(16,2)},
+    });
+    assert.ok(dataset.id);
+    for(const [reviewerRole,reviewerRef] of [
+      ["privacy_reviewer","privacy-reviewer-dataset"],
+      ["clinical_reviewer","clinical-reviewer-dataset"],
+      ["model_owner","model-owner-dataset"],
+    ]) {
+      const reviewed=await repository.reviewTrainingDataset({
+        tenantId:TENANT,datasetId:dataset.id,reviewerRole,reviewerRef,
+        decision:"approve",rationale:"Dataset review passed all required checks.",
+      });
+      if(reviewerRole==="model_owner") assert.equal(reviewed.status,"approved");
+    }
+    const run=await repository.createTrainingRun({
+      tenantId:TENANT,datasetId:dataset.id,provider:"integration-provider",
+      baseModel:"integration-base",config:{},actorRef:"model-owner-dataset",
+    });
+    assert.ok(run.id);
+    const updatedRun=await repository.updateTrainingRun({
+      tenantId:TENANT,id:run.id,status:"queued",actorRef:"model-owner-dataset",
+    });
+    assert.equal(updatedRun.status,"queued");
+    assert.equal((await repository.getTrainingRun(run.id,TENANT)).status,"queued");
+    assert.ok(await repository.getApprovedTrainingDataset(dataset.id,TENANT));
+
     const hidden=await appPool.query("SELECT id FROM rcls.learning_observations");
     assert.equal(hidden.rows.length,0,"FORCE RLS must deny reads without tenant context");
+    const hiddenDatasets=await appPool.query("SELECT id FROM rcls.training_datasets");
+    assert.equal(hiddenDatasets.rows.length,0,"encrypted datasets must be hidden without tenant context");
     const scoped=await appPool.connect();
     try {
       await scoped.query("BEGIN");
       await scoped.query("SELECT set_config('app.tenant_id',$1,true)",[TENANT]);
       const own=await scoped.query("SELECT id FROM rcls.learning_observations");
       assert.equal(own.rows.length,1);
+      const ownDataset=await scoped.query("SELECT id FROM rcls.training_datasets");
+      assert.equal(ownDataset.rows.length,1);
       const other=await scoped.query("SELECT id FROM rcls.consent_records WHERE tenant_id=$1",[OTHER_TENANT]);
       assert.equal(other.rows.length,0,"tenant RLS must hide another tenant's consent");
       await scoped.query("ROLLBACK");
