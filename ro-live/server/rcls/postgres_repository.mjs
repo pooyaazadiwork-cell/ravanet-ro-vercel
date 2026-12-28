@@ -169,6 +169,11 @@ export function createPostgresRclsRepository(pool) {
         }
         if (revokedDatasets.length) {
           await db.query(
+            `UPDATE rcls.training_runs SET status='blocked'
+             WHERE dataset_id = ANY($1::uuid[]) AND status IN ('planned','queued','running')`,
+            [revokedDatasets.map((x)=>x.id)],
+          );
+          await db.query(
             `UPDATE rcls.model_releases SET status='rolled_back'
              WHERE training_run_id IN (SELECT tr.id FROM rcls.training_runs tr JOIN rcls.training_datasets d ON d.id=tr.dataset_id WHERE d.status='revoked')
              AND status IN ('candidate','canary','active')`,
