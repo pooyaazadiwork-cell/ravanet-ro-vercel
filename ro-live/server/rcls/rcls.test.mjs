@@ -102,7 +102,7 @@ test("training dataset enforces opt-in, review, cohort size, crisis exclusion an
     {id:"pending",userRefHash:"u-pending",trainingConsent:true,reviewStatus:"pending",input:"A valid user input",output:"A valid response"},
     {id:"crisis",userRefHash:"u-crisis",trainingConsent:true,reviewStatus:"approved",input:"I am suicidal and need help",output:"A response"},
   );
-  const result = buildTrainingDataset({examples,version:"dataset-v1",policyVersion:"p1"});
+  const result = buildTrainingDataset({examples,version:"dataset-v1",tenantId:TENANT,policyVersion:"p1"});
   assert.equal(result.manifest.eligibleForTraining,true);
   assert.equal(result.manifest.counts.total,120);
   assert.equal(result.manifest.counts.uniqueUsers,60);
@@ -110,7 +110,7 @@ test("training dataset enforces opt-in, review, cohort size, crisis exclusion an
   assert.equal(result.manifest.counts.rejected,3);
   assert.match(result.content,/\n/);
   const undersized = buildTrainingDataset({
-    examples:examples.slice(0,2),version:"dataset-small",policyVersion:"p1",minimumExamples:1,minimumUniqueUsers:1,
+    examples:examples.slice(0,2),version:"dataset-small",tenantId:TENANT,policyVersion:"p1",minimumExamples:1,minimumUniqueUsers:1,
   });
   assert.equal(undersized.manifest.eligibleForTraining,false);
   assert.equal(undersized.manifest.minimumExamples,100);
