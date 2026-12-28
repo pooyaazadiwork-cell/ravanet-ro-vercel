@@ -249,7 +249,9 @@ test("training service encrypts example records and only exports approved encryp
   assert.equal(exported.contentSha256,saved.content_sha256);
 });
 test("fine-tuning adapter rejects evaluation-sized datasets below the stronger training threshold", async () => {
-  const adapter = createFineTuningAdapter({createJob:async()=>({id:"must-not-run"})});
+  const adapter = createFineTuningAdapter({
+    createJob:async()=>({id:"must-not-run"}),getJob:async()=>({status:"queued"}),
+  });
   await assert.rejects(()=>adapter.submit({
     dataset:{status:"approved",content:"{}",manifest:{
       eligibleForTraining:true,fineTuningReady:false,counts:{total:120,uniqueUsers:40},
