@@ -11,7 +11,7 @@ import { fileURLToPath } from "node:url";
 import { createHash } from "node:crypto";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const FILES = ["policy", "safety", "clinical", "core", "skills", "product", "iran", "evidence"];
+const FILES = ["policy", "safety", "clinical", "core", "skills", "product", "iran", "evidence", "advanced"];
 const STOP = new Set(("و در به از که این را با برای یک می شود است نه تا روی اما یا اگر هم دیگه ای ها های تو من ما شما آن منو که را اینها آنها هست بود شده شود میکند کردم کردی کنند کنیم کنید خیلی بیشتر کمتر یکم یه").split(" "));
 const SYNONYMS = new Map([
   ["دلشوره", ["اضطراب", "نگرانی", "ترس"]],
@@ -79,7 +79,12 @@ function loadChunks() {
 function loadSources() {
   const file = path.join(__dirname, "sources.json");
   if (!fs.existsSync(file)) return [];
-  try { return JSON.parse(fs.readFileSync(file, "utf8")); } catch { return []; }
+  try {
+    const base = JSON.parse(fs.readFileSync(file, "utf8"));
+    const extraFile = path.join(__dirname, "sources_advanced.json");
+    const extra = fs.existsSync(extraFile) ? JSON.parse(fs.readFileSync(extraFile, "utf8")) : [];
+    return [...base, ...extra];
+  } catch { return []; }
 }
 const RAW = loadChunks();
 const SOURCES = new Map(loadSources().map((s) => [s.id, s]));
