@@ -48,7 +48,7 @@ export function createPostgresRclsRepository(pool) {
         }
         if (!input.granted && input.purpose === "model_training") {
           await db.query(
-            "UPDATE rcls.training_examples SET review_status='rejected',input_text='[REVOKED]',output_text='[REVOKED]' WHERE tenant_id=$1 AND user_ref_hash=$2",
+            "UPDATE rcls.training_examples SET review_status='rejected',encrypted_payload=NULL,encryption_iv=NULL,encryption_tag=NULL WHERE tenant_id=$1 AND user_ref_hash=$2",
             [input.tenantId,input.userRefHash],
           );
           const { rows: revoked } = await db.query(
@@ -156,7 +156,7 @@ export function createPostgresRclsRepository(pool) {
         let revokedDatasets = [];
         for (const row of expiredExamples) {
           await db.query(
-            "UPDATE rcls.training_examples SET review_status='rejected',input_text='[REVOKED]',output_text='[REVOKED]' WHERE tenant_id=$1 AND user_ref_hash=$2",
+            "UPDATE rcls.training_examples SET review_status='rejected',encrypted_payload=NULL,encryption_iv=NULL,encryption_tag=NULL WHERE tenant_id=$1 AND user_ref_hash=$2",
             [tenantId,row.user_ref_hash],
           );
           const { rows } = await db.query(
@@ -378,9 +378,9 @@ export function createPostgresRclsRepository(pool) {
              WHERE tenant_id=$1 AND user_ref_hash=$2 AND purpose='model_training' AND granted=true AND revoked_at IS NULL
              ORDER BY recorded_at DESC LIMIT 1
            )
-           INSERT INTO rcls.training_examples(tenant_id,user_ref_hash,consent_record_id,input_text,output_text,source_ref)
-           SELECT $1,$2,consent.id,$3,$4,$5 FROM consent RETURNING id,review_status`,
-          [input.tenantId,input.userRefHash,input.inputText,input.outputText,input.sourceRef],
+           INSERT INTO rcls.training_examples(tenant_id,user_ref_hash,consent_record_id,encrypted_payload,encryption_iv,encryption_tag,source_ref)
+           SELECT $1,$2,consent.id,$3,$4,$5,$6 FROM consent RETURNING id,review_status`,
+          [input.tenantId,input.userRefHash,input.encrypted.ciphertext,input.encrypted.iv,input.encrypted.tag,input.sourceRef],
         );
         if (!rows[0]) { const error = new Error("training_consent_required"); error.code = "RCLS_CONSENT_REQUIRED"; throw error; }
         return rows[0];
@@ -410,7 +410,10 @@ export function createPostgresRclsRepository(pool) {
         const status = input.decision === "reject" || [...decisions.values()].includes("reject") ? "rejected"
           : decisions.get("privacy_reviewer") === "approve" && decisions.get("clinical_reviewer") === "approve" &&
             latest.find((x)=>x.reviewer_role==="privacy_reviewer")?.reviewer_ref !== latest.find((x)=>x.reviewer_role==="clinical_reviewer")?.reviewer_ref ? "approved" : "pending";
-        await db.query("UPDATE rcls.training_examples SET review_status=$2,reviewed_by=$3 WHERE id=$1",[input.exampleId,status,input.reviewerRef]);
+        await db.query(
+          "UPDATE rcls.training_examples SET review_status=$2,reviewed_by=$3,encrypted_payload=CASE WHEN $2='rejected' THEN NULL ELSE encrypted_payload END,encryption_iv=CASE WHEN $2='rejected' THEN NULL ELSE encryption_iv END,encryption_tag=CASE WHEN $2='rejected' THEN NULL ELSE encryption_tag END WHERE id=$1",
+          [input.exampleId,status,input.reviewerRef],
+        );
         await db.query(
           "INSERT INTO rcls.audit_events(actor_ref,action,object_type,object_id,metadata) VALUES ($1,'training_example_reviewed','training_example',$2,$3::jsonb)",
           [input.reviewerRef,input.exampleId,JSON.stringify({ role:input.reviewerRole,decision:input.decision,status })],
@@ -482,7 +485,7 @@ export function createPostgresRclsRepository(pool) {
              FROM rcls.consent_records WHERE tenant_id=$1 AND purpose='model_training'
              ORDER BY user_ref_hash,recorded_at DESC
            )
-           SELECT e.id,e.user_ref_hash,e.input_text AS input,e.output_text AS output,e.source_ref AS "sourceRef",
+           SELECT e.id,e.user_ref_hash,e.encrypted_payload,e.encryption_iv,e.encryption_tag,e.source_ref AS "sourceRef",
                   e.review_status AS "reviewStatus",latest.granted AS "trainingConsent"
            FROM rcls.training_examples e JOIN latest ON latest.user_ref_hash=e.user_ref_hash
            WHERE e.tenant_id=$1 AND e.review_status='approved' AND latest.granted=true`,
