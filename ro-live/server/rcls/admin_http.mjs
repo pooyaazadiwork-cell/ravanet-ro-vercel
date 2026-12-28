@@ -133,7 +133,7 @@ export function createRclsAdminHandler({ repository,service,trainingService,trai
         const result = await trainingRunService.submit({ ...body,actorRef:body.reviewerRef });
         json(res,201,result); return true;
       }
-      const runCancel = url.pathname.match(/^\\/api\\/admin\\/rcls\\/training\\/runs\\/([0-9a-f-]+)\\/cancel$/i);
+      const runCancel = url.pathname.match(/^\/api\/admin\/rcls\/training\/runs\/([0-9a-f-]+)\/cancel$/i);
       if (req.method === "POST" && runCancel) {
         requireRole(role,["model_owner"]);
         if (!trainingRunService) { json(res,503,{ error:"fine_tuning_provider_not_configured" }); return true; }
@@ -141,7 +141,7 @@ export function createRclsAdminHandler({ repository,service,trainingService,trai
         const result = await trainingRunService.cancel({ runId:runCancel[1],actorRef:body.reviewerRef });
         json(res,200,result); return true;
       }
-      const runMatch = url.pathname.match(/^\\/api\\/admin\\/rcls\\/training\\/runs\\/([0-9a-f-]+)$/i);
+      const runMatch = url.pathname.match(/^\/api\/admin\/rcls\/training\/runs\/([0-9a-f-]+)$/i);
       if (req.method === "GET" && runMatch) {
         requireRole(role,["model_owner"]);
         if (!trainingRunService) { json(res,503,{ error:"fine_tuning_provider_not_configured" }); return true; }
