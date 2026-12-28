@@ -16,7 +16,7 @@ export function createTrainingService(repository,{ encryptionKey = process.env.R
       if (cleanInput.length < 8 || cleanOutput.length < 8) return { accepted:false,reason:"insufficient_content" };
       const encrypted = encryptDataset(JSON.stringify({input:cleanInput,output:cleanOutput}),encryptionKey);
       const row = await repository.addTrainingExample({
-        tenantId,userRefHash,encrypted,sourceRef:String(sourceRef || "human_curated").slice(0,300),
+        tenantId,userRefHash,encrypted,sourceRef:minimizeText(String(sourceRef || "human_curated"),300),
       });
       return { accepted:true,id:row.id,status:row.review_status };
     },
