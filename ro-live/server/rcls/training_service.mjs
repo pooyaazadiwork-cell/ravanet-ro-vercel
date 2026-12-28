@@ -46,7 +46,7 @@ export function createTrainingService(repository,{ encryptionKey = process.env.R
           input:payload.input,output:payload.output,
         });
       }
-      const built = buildTrainingDataset({ examples,version,policyVersion,minimumExamples,minimumUniqueUsers });
+      const built = buildTrainingDataset({ examples,version,tenantId,policyVersion,minimumExamples,minimumUniqueUsers });
       if (!built.manifest.eligibleForTraining) {
         return { eligible:false,manifest:built.manifest,rejected:built.rejected };
       }
