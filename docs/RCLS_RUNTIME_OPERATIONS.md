@@ -4,7 +4,7 @@
 
 RCLS is implemented as an isolated service layer. It is **off by default** and does not change the Ro chat prompt, chat-model provider, model credentials, or production RAG corpus.
 
-The current Vercel gateway does not establish a verified authenticated user principal. Therefore chat capture is deliberately **not wired into /api/chat**. Do not pass a browser-supplied user ID, session ID, tenant ID, or user hash as proof of identity. The authenticated application backend must call the internal consent and capture services using its verified principal before any interaction is eligible for analysis.
+One RCLS runtime currently serves one configured tenant; deploy isolated RCLS runtimes/databases for separate tenants. The current Vercel gateway does not establish a verified authenticated user principal. Therefore chat capture is deliberately **not wired into /api/chat**. Do not pass a browser-supplied user ID, session ID, tenant ID, or user hash as proof of identity. The authenticated application backend must call the internal consent and capture services using its verified principal before any interaction is eligible for analysis.
 
 No database migration has been run by this code change. Review and apply the SQL migration manually in a non-production Liara database first.
 
@@ -12,7 +12,7 @@ No database migration has been run by this code change. Review and apply the SQL
 
 Enable RCLS only after schema and secrets are configured:
 
-- `RCLS_ENABLED=true`
+- `RCLS_ENABLED=true`\n- `RCLS_TENANT_ID`: stable UUID for the single tenant served by this RCLS runtime. Admin queues, aggregates and training operations are scoped to this configured tenant.
 - `DATABASE_URL`: dedicated PostgreSQL connection string for the RCLS service.
 - `RCLS_IDENTITY_HMAC_KEY`: base64-encoded random 32-byte key. Used to create tenant-scoped pseudonymous user references from an authenticated subject. Keep it separate from the dataset encryption key and stable across deployments; rotation requires a planned identity/consent migration.
 - `RCLS_ADMIN_TOKEN`: at least 32 random characters, paired with `RCLS_ADMIN_REF` (server-assigned reviewer identity).
@@ -46,7 +46,7 @@ The bootstrap release contains no clinical overlay entries. Its purpose is to gi
 
 ## Internal service integration
 
-The trusted backend must:
+The trusted backend must use the configured `RCLS_TENANT_ID` and:
 1. Obtain the tenant and subject from verified authentication.
 2. Call `consentService.record({ tenantId, authenticatedSubjectId, purpose, granted, policyVersion })`.
 3. Capture only after explicit `quality_analysis` consent using `service.captureForSubject({ tenantId, authenticatedSubjectId, event })`.
