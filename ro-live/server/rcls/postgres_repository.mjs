@@ -38,8 +38,38 @@ export function createPostgresRclsRepository(pool) {
         );
         await db.query(
           "INSERT INTO rcls.audit_events(actor_ref,action,object_type,object_id,metadata) VALUES ($1,'consent_recorded','consent',$2,$3::jsonb)",
-          ["user:"+input.userRefHash,rows[0].id,JSON.stringify({ purpose: input.purpose, granted: input.granted, policyVersion: input.policyVersion })],
+          ["user:"+input.userRefHash,rows[0].id,JSON.stringify({ purpose:input.purpose,granted:input.granted,policyVersion:input.policyVersion })],
         );
+        if (!input.granted && input.purpose === "quality_analysis") {
+          await db.query(
+            "UPDATE rcls.learning_observations SET privacy_status='blocked',analysis_status='rejected',minimized_payload='{}'::jsonb WHERE tenant_id=$1 AND user_ref_hash=$2",
+            [input.tenantId,input.userRefHash],
+          );
+        }
+        if (!input.granted && input.purpose === "model_training") {
+          await db.query(
+            "UPDATE rcls.training_examples SET review_status='rejected',input_text='[REVOKED]',output_text='[REVOKED]' WHERE tenant_id=$1 AND user_ref_hash=$2",
+            [input.tenantId,input.userRefHash],
+          );
+          const { rows: revoked } = await db.query(
+            `UPDATE rcls.training_datasets SET status='revoked',encrypted_content=NULL,encryption_iv=NULL,encryption_tag=NULL
+             WHERE status IN ('draft','privacy_review','clinical_review','approved','exported')
+             AND manifest->'lineage' @> jsonb_build_array(jsonb_build_object('userRefHash',$1))
+             RETURNING id`,
+            [input.userRefHash],
+          );
+          if (revoked.length) {
+            await db.query(
+              `UPDATE rcls.model_releases SET status='rolled_back'
+               WHERE training_run_id IN (SELECT tr.id FROM rcls.training_runs tr JOIN rcls.training_datasets d ON d.id=tr.dataset_id WHERE d.status='revoked')
+               AND status IN ('candidate','canary','active')`,
+            );
+            await db.query(
+              "INSERT INTO rcls.audit_events(actor_ref,action,object_type,object_id,metadata) VALUES ($1,'training_consent_revoked','training_datasets',$2,$3::jsonb)",
+              ["user:"+input.userRefHash,input.userRefHash,JSON.stringify({ datasets:revoked.map((x)=>x.id),manual_model_rollback_review_required:true })],
+            );
+          }
+        }
         return rows[0];
       });
     },
