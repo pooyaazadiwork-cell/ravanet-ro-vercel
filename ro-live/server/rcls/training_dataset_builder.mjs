@@ -53,7 +53,7 @@ export function buildTrainingDataset({ examples, version, minimumExamples = 100,
     lineage: accepted.map((x) => ({ exampleId: x.id, sourceRef: x.sourceRef, userRefHash: x.userRefHash })),
     createdAt: new Date().toISOString(),
   };
-  const content = accepted.map(({ messages, split }) => JSON.stringify({ messages, split })).join("\\n");
+  const content = accepted.map(({ messages, split }) => JSON.stringify({ messages, split })).join("\n");
   const contentSha256 = createHash("sha256").update(content).digest("hex");
   return { manifest, content, contentSha256, rejected };
 }
