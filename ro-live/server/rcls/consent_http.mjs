@@ -2,13 +2,18 @@ import { PURPOSES } from "./consent.mjs";
 import { hashUserReference } from "./identity.mjs";
 
 async function readJson(req) {
-  const chunks=[]; let size=0;
-  for await (const chunk of req) {
-    size+=chunk.length;
-    if(size>32_000) throw new Error("request_body_too_large");
-    chunks.push(chunk);
+  let raw;
+  if(req.rawBody!==undefined) raw=Buffer.from(req.rawBody);
+  else {
+    const chunks=[]; let size=0;
+    for await (const chunk of req) {
+      size+=chunk.length;
+      if(size>32_000) throw new Error("request_body_too_large");
+      chunks.push(chunk);
+    }
+    raw=Buffer.concat(chunks);req.rawBody=raw;
   }
-  try { return JSON.parse(Buffer.concat(chunks).toString("utf8") || "{}"); }
+  try { return JSON.parse(raw.toString("utf8") || "{}"); }
   catch { throw new Error("invalid_json_body"); }
 }
 function respond(res,status,payload) {
@@ -28,7 +33,11 @@ export function createConsentHttpHandler({
     if (!["/api/rcls/consent","/api/rcls/capture","/api/rcls/training-example"].includes(url.pathname)) return false;
     let principal;
     try { principal=await verifyPrincipal(req); }
-    catch { respond(res,401,{error:"authentication_required"}); return true; }
+    catch(error) {
+      const status=error?.code==="RCLS_AUTH_STORE_UNAVAILABLE"?503:401;
+      respond(res,status,{error:status===503?"rcls_authentication_store_unavailable":"authentication_required"});
+      return true;
+    }
     if (!principal?.authenticatedSubjectId) {
       respond(res,401,{error:"authentication_required"}); return true;
     }
