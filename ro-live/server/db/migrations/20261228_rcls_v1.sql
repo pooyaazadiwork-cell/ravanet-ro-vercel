@@ -230,4 +230,8 @@ DROP TRIGGER IF EXISTS immutable_consent_history ON rcls.consent_records;
 CREATE TRIGGER immutable_consent_history BEFORE UPDATE OR DELETE ON rcls.consent_records FOR EACH ROW EXECUTE FUNCTION rcls.reject_immutable_mutation();
 DROP TRIGGER IF EXISTS immutable_review_decisions ON rcls.review_decisions;
 CREATE TRIGGER immutable_review_decisions BEFORE UPDATE OR DELETE ON rcls.review_decisions FOR EACH ROW EXECUTE FUNCTION rcls.reject_immutable_mutation();
+DROP TRIGGER IF EXISTS immutable_training_example_reviews ON rcls.training_example_reviews;
+CREATE TRIGGER immutable_training_example_reviews BEFORE UPDATE OR DELETE ON rcls.training_example_reviews FOR EACH ROW EXECUTE FUNCTION rcls.reject_immutable_mutation();
+DROP TRIGGER IF EXISTS immutable_training_dataset_reviews ON rcls.training_dataset_reviews;
+CREATE TRIGGER immutable_training_dataset_reviews BEFORE UPDATE OR DELETE ON rcls.training_dataset_reviews FOR EACH ROW EXECUTE FUNCTION rcls.reject_immutable_mutation();
 COMMIT;
