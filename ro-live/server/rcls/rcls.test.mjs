@@ -575,3 +575,24 @@ test("model-derived signals and claims are allowlisted and privacy-sanitized bef
   assert.equal(conflicts.length,1);
   assert.doesNotMatch(JSON.stringify(conflicts[0]),/09121234567|password=/);
 });
+
+test("decrypted training example review queue access is audited by configured reviewer identity", async () => {
+  let audit=null;
+  const tokens={
+    admin:{token:"a".repeat(40),reviewerRef:"admin-ref"},
+    privacy_reviewer:{token:"p".repeat(40),reviewerRef:"privacy-ref"},
+  };
+  const handler=createRclsAdminHandler({
+    repository:{recordAuditEvent:async(input)=>{audit=input;}},
+    service:{},tenantId:TENANT,tokens,
+    trainingService:{listPendingExamples:async()=>[{id:"e1"},{id:"e2"}]},
+  });
+  const req={method:"GET",url:"/api/admin/rcls/training/examples",headers:{authorization:"Bearer "+"p".repeat(40)}};
+  const res={status:0,payload:null,writeHead(status){this.status=status;},end(value){this.payload=JSON.parse(value);}};
+  await handler(req,res);
+  assert.equal(res.status,200);
+  assert.equal(res.payload.items.length,2);
+  assert.equal(audit.actorRef,"privacy-ref");
+  assert.equal(audit.action,"training_examples_viewed");
+  assert.equal(audit.metadata.count,2);
+});
