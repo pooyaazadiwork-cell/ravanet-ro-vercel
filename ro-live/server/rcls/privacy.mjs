@@ -22,7 +22,9 @@ export function inspectPrivacy(text) {
 }
 
 export function minimizeText(text, maxChars = 1200) {
-  let value = String(text || "").normalize("NFKC");
+  let value = String(text || "").normalize("NFKC")
+    .replace(/[۰-۹]/g,(digit)=>String("۰۱۲۳۴۵۶۷۸۹".indexOf(digit)))
+    .replace(/[٠-٩]/g,(digit)=>String("٠١٢٣٤٥٦٧٨٩".indexOf(digit)));
   for (const pattern of PII_PATTERNS) value = value.replace(pattern, "[REDACTED]");
   value = value.replace(/(?:خیابان|کوچه|پلاک|واحد|آدرس)\s*[^،؛.\n]{3,}/gi, "[LOCATION_REDACTED]");
   value = value.replace(/\s+/g, " ").trim();
