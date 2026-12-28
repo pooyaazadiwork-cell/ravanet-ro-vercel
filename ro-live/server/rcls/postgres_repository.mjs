@@ -141,7 +141,7 @@ export function createPostgresRclsRepository(pool) {
           `SELECT id,tenant_id,user_ref_hash,minimized_payload,consent_record_id
            FROM rcls.learning_observations
            WHERE tenant_id=$1 AND analysis_status='queued' AND privacy_status='passed' AND expires_at > now()
-           ORDER BY created_at FOR UPDATE SKIP LOCKED LIMIT 1`,
+           ORDER BY created_at LIMIT 1 FOR UPDATE SKIP LOCKED`,
           [tenantId],
         );
         if (!rows[0]) return null;
