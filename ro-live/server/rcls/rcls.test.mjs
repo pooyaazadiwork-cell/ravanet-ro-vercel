@@ -207,7 +207,7 @@ test("training service encrypts example records and only exports approved encryp
   assert.equal(built.eligible,true);
   assert.equal(built.manifest.counts.uniqueUsers,60);
   assert.equal(saved.encrypted_content.length>0,true);
-  const exported = await service.exportApprovedDataset({datasetId:"dataset-1"});
+  const exported = await service.exportApprovedDataset({datasetId:"dataset-1",tenantId:TENANT});
   assert.equal(exported.version,"dataset-v1");
   assert.match(exported.content,/\n/);
   assert.equal(exported.contentSha256,saved.content_sha256);
@@ -233,12 +233,12 @@ test("fine-tuning run lifecycle requires an approved dataset and records provide
   };
   const adapter = createFineTuningAdapter(provider);
   const service = createTrainingRunService({repository,trainingService,providerAdapter:adapter,providerName:"test-provider"});
-  const submitted = await service.submit({datasetId:"dataset-1",baseModel:"base-model",actorRef:"owner-1"});
+  const submitted = await service.submit({datasetId:"dataset-1",tenantId:TENANT,baseModel:"base-model",actorRef:"owner-1"});
   assert.equal(submitted.status,"queued");
   assert.equal(submitted.artifact_ref,"provider-job-1");
-  const synced = await service.sync({runId:"run-1",actorRef:"owner-1"});
+  const synced = await service.sync({runId:"run-1",tenantId:TENANT,actorRef:"owner-1"});
   assert.equal(synced.status,"completed");
-  await assert.rejects(()=>service.cancel({runId:"run-1"}),/not_cancellable/);
+  await assert.rejects(()=>service.cancel({runId:"run-1",tenantId:TENANT}),/not_cancellable/);
 });
 test("admin reviewer identity comes from the configured role token", async () => {
   let decision = null;
