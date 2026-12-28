@@ -297,6 +297,11 @@ export function createPostgresRclsRepository(pool) {
       return { manifest:rows[0].manifest,sha256:rows[0].content_sha256,releaseStatus:"active",version:rows[0].version };
     },
 
+    async getReleaseVersion(releaseId) {
+      const { rows } = await pool.query("SELECT version FROM rcls.knowledge_releases WHERE id=$1",[releaseId]);
+      return rows[0]?.version || null;
+    },
+
     async getReleaseState(releaseId) {
       const { rows } = await pool.query(
         "SELECT status,actor_ref,actor_role FROM rcls.knowledge_release_events WHERE release_id=$1 ORDER BY created_at DESC LIMIT 1",
