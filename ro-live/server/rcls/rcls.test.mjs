@@ -22,6 +22,7 @@ import { createKnowledgeReleaseService } from "./knowledge_release_service.mjs";
 import { createFineTuningAdapter } from "./fine_tuning_adapter.mjs";
 import { createTrainingRunService } from "./training_run_service.mjs";
 import { createRclsAdminHandler } from "./admin_http.mjs";
+import { createRclsUserHandler } from "./user_http.mjs";
 import { createAggregateService } from "./aggregate_service.mjs";
 
 const KEY = Buffer.alloc(32,7).toString("base64");
@@ -371,4 +372,47 @@ test("RCLS migration and repository schema contracts stay aligned", () => {
   assert.match(repository,/consent_record_id,purpose,observation_type,minimized_payload,source_event_hash,privacy_status,created_at/);
   assert.match(repository,/INSERT INTO rcls\.learning_candidates \(tenant_id,user_ref_hash,candidate_key/);
   assert.match(repository,/INSERT INTO rcls\.knowledge_conflicts\s+\(tenant_id,user_ref_hash,candidate_id/);
+});
+
+test("user consent and capture routes trust only the authenticated server subject", async () => {
+  let consentInput=null, captureInput=null;
+  const handler=createRclsUserHandler({
+    tenantId:TENANT,policyVersion:"policy-from-server-v3",
+    resolveAuthenticatedSubject:()=>({tenantId:TENANT,subjectId:"trusted-auth-subject"}),
+    consentService:{
+      record:async(input)=>{consentInput=input;return {id:"consent-42"};},
+      status:async()=>[],
+    },
+    service:{
+      captureForSubject:async(input)=>{captureInput=input;return {accepted:true,observationId:"obs-42"};},
+    },
+  });
+  const invoke=async(method,url,body)=>{
+    const req={method,url,headers:{},async *[Symbol.asyncIterator](){yield Buffer.from(JSON.stringify(body||{}));}};
+    const res={status:0,payload:null,writeHead(status){this.status=status;},end(value){this.payload=JSON.parse(value);}};
+    await handler(req,res);return res;
+  };
+  const consent=await invoke("POST","/api/rcls/consent",{
+    purpose:"quality_analysis",granted:true,policyVersion:"attacker-policy",user_id:"attacker-user",
+  });
+  assert.equal(consent.status,201);
+  assert.equal(consentInput.authenticatedSubjectId,"trusted-auth-subject");
+  assert.equal(consentInput.policyVersion,"policy-from-server-v3");
+  const capture=await invoke("POST","/api/rcls/capture",{
+    user_id:"attacker-user",messages:[{role:"user",content:"I need help with work stress"}],
+  });
+  assert.equal(capture.status,202);
+  assert.equal(captureInput.authenticatedSubjectId,"trusted-auth-subject");
+  assert.equal(captureInput.event.messages.length,1);
+});
+test("user RCLS routes reject client-supplied identity without trusted auth context", async () => {
+  const handler=createRclsUserHandler({
+    tenantId:TENANT,consentService:{status:async()=>[],record:async()=>({})},
+    service:{captureForSubject:async()=>({accepted:true})},
+  });
+  const req={method:"POST",url:"/api/rcls/consent",headers:{},async *[Symbol.asyncIterator](){yield Buffer.from(JSON.stringify({user_id:"spoofed",purpose:"quality_analysis",granted:true}));}};
+  const res={status:0,payload:null,writeHead(status){this.status=status;},end(value){this.payload=JSON.parse(value);}};
+  await handler(req,res);
+  assert.equal(res.status,401);
+  assert.equal(res.payload.error,"authenticated_subject_required");
 });
