@@ -162,6 +162,15 @@ const server = http.createServer(async (req, res) => {
     if (handled) return;
   }
 
+  if (req.url.startsWith("/api/rcls/")) {
+    if (!rclsRuntime.enabled) {
+      res.writeHead(503, { "Content-Type": "application/json", "Cache-Control": "no-store" });
+      return res.end(JSON.stringify({ error: "rcls_unavailable", reason: rclsRuntime.reason || "not_configured" }));
+    }
+    const handled = await rclsRuntime.handleUser(req, res);
+    if (handled) return;
+  }
+
   if (req.method === "GET" && req.url.startsWith("/api/person")) {
     const u = new URL(req.url, "http://x");
     const sessionId = u.searchParams.get("session_id") || "default";
