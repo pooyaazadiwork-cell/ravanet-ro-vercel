@@ -22,7 +22,8 @@ export async function initializeRclsRuntime({
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(tenantId)) {
     return {enabled:false,reason:"rcls_tenant_id_missing_or_invalid"};
   }
-  if (Buffer.from(String(env.RCLS_IDENTITY_HMAC_KEY || ""),"base64").length < 32) {
+  const identityKey=Buffer.from(String(env.RCLS_IDENTITY_HMAC_KEY || ""),"base64");
+  if (identityKey.length < 32) {
     return {enabled:false,reason:"identity_hmac_key_missing_or_weak"};
   }
   const tokens = {
@@ -53,7 +54,11 @@ export async function initializeRclsRuntime({
     repository,getKnowledgeChunks,identitySecret:env.RCLS_IDENTITY_HMAC_KEY,
     analyze:analyzer,retrieveKnowledge:(text)=>retrieveHybrid(text,5),
   });
-  const trainingEncryptionReady=Buffer.from(String(env.RCLS_DATASET_ENCRYPTION_KEY || ""),"base64").length===32;
+  const datasetEncryptionKey=Buffer.from(String(env.RCLS_DATASET_ENCRYPTION_KEY || ""),"base64");
+  const internalAuthKey=Buffer.from(String(env.RCLS_INTERNAL_AUTH_SECRET || ""),"base64");
+  const trainingEncryptionReady=datasetEncryptionKey.length===32 &&
+    !datasetEncryptionKey.equals(identityKey) &&
+    (!internalAuthKey.length || !datasetEncryptionKey.equals(internalAuthKey));
   const requireTrainingEncryption=()=>{
     if(!trainingEncryptionReady) {
       const error=new Error("rcls_training_encryption_key_missing");error.code="RCLS_ENCRYPTION_KEY_MISSING";throw error;
@@ -101,12 +106,15 @@ export async function initializeRclsRuntime({
   };
   let principalVerifier=null,consentBridgeError=null;
   try {
-    principalVerifier=typeof verifyPrincipal==="function" ? verifyPrincipal
-      : env.RCLS_INTERNAL_AUTH_SECRET
-        ? createRclsHmacPrincipalVerifier({secret:env.RCLS_INTERNAL_AUTH_SECRET,tenantId,repository})
-        : null;
+    if(typeof verifyPrincipal==="function") principalVerifier=verifyPrincipal;
+    else if(env.RCLS_INTERNAL_AUTH_SECRET) {
+      if(internalAuthKey.length<32 || internalAuthKey.equals(identityKey)) {
+        throw new Error("rcls_internal_auth_secret_invalid_or_reused");
+      }
+      principalVerifier=createRclsHmacPrincipalVerifier({secret:env.RCLS_INTERNAL_AUTH_SECRET,tenantId,repository});
+    }
   } catch {
-    consentBridgeError="internal_auth_secret_invalid";
+    consentBridgeError="internal_auth_secret_invalid_or_reused";
   }
   const consentHandler = typeof principalVerifier === "function"
     ? createConsentHttpHandler({
