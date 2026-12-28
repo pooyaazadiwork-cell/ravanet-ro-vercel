@@ -8,6 +8,7 @@ import { createRclsAdminHandler } from "./admin_http.mjs";
 import { createOpenAICompatibleRclsAnalyzer } from "./analysis_adapter.mjs";
 import { createFineTuningAdapter } from "./fine_tuning_adapter.mjs";
 import { createTrainingRunService } from "./training_run_service.mjs";
+import { createAggregateService } from "./aggregate_service.mjs";
 import { getKnowledgeChunks, getKnowledgeSources, retrieveHybrid } from "../rag/retrieve.mjs";
 
 export async function initializeRclsRuntime({ env = process.env,trainingProviders = {} } = {}) {
@@ -48,6 +49,7 @@ export async function initializeRclsRuntime({ env = process.env,trainingProvider
   const releaseService = createKnowledgeReleaseService(repository,{ getKnownSourceIds:()=>getKnowledgeSources().map((source)=>source.id) });
   const consentService = createConsentService(repository,{ identitySecret:env.RCLS_IDENTITY_HMAC_KEY });
   const retentionService = createRetentionService(repository);
+  const aggregateService = createAggregateService(repository);
   const providerName = String(env.RCLS_FINETUNE_PROVIDER || "");
   const provider = providerName ? trainingProviders[providerName] : null;
   const trainingRunService = provider ? createTrainingRunService({
@@ -67,8 +69,8 @@ export async function initializeRclsRuntime({ env = process.env,trainingProvider
   return {
     enabled:true,
     analysisMode:analyzer ? "provider_assisted_with_rules_fallback" : "rules_only",
-    handle:createRclsAdminHandler({ repository,service,trainingService,trainingRunService,releaseService,retentionService,tokens,allowedOrigins:String(env.RCLS_ADMIN_ORIGINS || "").split(",").map((x)=>x.trim()).filter(Boolean) }),
-    service,trainingService,trainingRunService,releaseService,consentService,retentionService,repository,
+    handle:createRclsAdminHandler({ repository,service,trainingService,trainingRunService,releaseService,retentionService,aggregateService,tokens,allowedOrigins:String(env.RCLS_ADMIN_ORIGINS || "").split(",").map((x)=>x.trim()).filter(Boolean) }),
+    service,trainingService,trainingRunService,releaseService,consentService,retentionService,aggregateService,repository,
     async close(){ await pool.end(); },
   };
 }
