@@ -643,22 +643,24 @@ export function createPostgresRclsRepository(pool) {
       if (!["planned","queued","running","completed","failed","cancelled","blocked"].includes(input.status)) {
         throw new TypeError("invalid_training_run_status");
       }
-      const { rows } = await pool.query(
-        `UPDATE rcls.training_runs SET status=$2,
-           metrics=COALESCE($3::jsonb,metrics),
-           artifact_ref=COALESCE($4,artifact_ref),
-           completed_at=CASE WHEN $2 IN ('completed','failed','cancelled','blocked') THEN now() ELSE completed_at END
-         WHERE id=$1 AND status NOT IN ('completed','failed','cancelled','blocked')
-           AND EXISTS (SELECT 1 FROM rcls.training_datasets d WHERE d.id=rcls.training_runs.dataset_id AND d.manifest->>'tenantId'=$5)
-         RETURNING id,dataset_id,provider,base_model,status,metrics,artifact_ref,created_at,completed_at`,
-        [input.id,input.status,input.metrics ? JSON.stringify(input.metrics) : null,input.artifactRef || null,input.tenantId],
-      );
-      if (!rows[0]) throw new Error("training_run_not_found_or_terminal");
-      await pool.query(
-        "INSERT INTO rcls.audit_events(actor_ref,action,object_type,object_id,metadata) VALUES ($1,'training_run_status_changed','training_run',$2,$3::jsonb)",
-        [input.actorRef || "system",input.id,JSON.stringify({ status:input.status })],
-      );
-      return rows[0];
+      return tenantTransaction(input.tenantId,async (db) => {
+        const { rows } = await db.query(
+          `UPDATE rcls.training_runs SET status=$2,
+             metrics=COALESCE($3::jsonb,metrics),
+             artifact_ref=COALESCE($4,artifact_ref),
+             completed_at=CASE WHEN $2 IN ('completed','failed','cancelled','blocked') THEN now() ELSE completed_at END
+           WHERE id=$1 AND status NOT IN ('completed','failed','cancelled','blocked')
+             AND EXISTS (SELECT 1 FROM rcls.training_datasets d WHERE d.id=rcls.training_runs.dataset_id AND d.tenant_id=$5)
+           RETURNING id,dataset_id,provider,base_model,status,metrics,artifact_ref,created_at,completed_at`,
+          [input.id,input.status,input.metrics ? JSON.stringify(input.metrics) : null,input.artifactRef || null,input.tenantId],
+        );
+        if (!rows[0]) throw new Error("training_run_not_found_or_terminal");
+        await db.query(
+          "INSERT INTO rcls.audit_events(actor_ref,action,object_type,object_id,metadata) VALUES ($1,'training_run_status_changed','training_run',$2,$3::jsonb)",
+          [input.actorRef || "system",input.id,JSON.stringify({ status:input.status })],
+        );
+        return rows[0];
+      });
     },
 
     async reviewTrainingDataset(input) {
