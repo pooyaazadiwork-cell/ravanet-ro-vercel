@@ -44,8 +44,11 @@ export function assertReleaseTransition({ from,to,actorRole }) {
     rejected:[],
   };
   if (!allowed[from]?.includes(to)) throw new Error("invalid_release_transition");
-  if (["review","approved","rejected"].includes(to) && actorRole !== "clinical_reviewer" && actorRole !== "admin") {
-    throw new Error("clinical_review_required_for_transition");
+  if (to === "approved" && actorRole !== "clinical_reviewer") {
+    throw new Error("clinical_reviewer_required_for_approval");
+  }
+  if (["review","rejected"].includes(to) && actorRole !== "clinical_reviewer" && actorRole !== "admin") {
+    throw new Error("clinical_or_admin_review_required_for_transition");
   }
   if (["active","retired"].includes(to) && actorRole !== "admin" && actorRole !== "model_owner") {
     throw new Error("model_owner_or_admin_required_for_transition");
