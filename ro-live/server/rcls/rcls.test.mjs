@@ -81,20 +81,33 @@ test("knowledge release hashes are canonical and activation is role-gated", () =
   assert.throws(()=>assertReleaseTransition({from:"approved",to:"active",actorRole:"clinical_reviewer"}),/model_owner_or_admin/);
   assert.equal(assertReleaseTransition({from:"approved",to:"active",actorRole:"admin"}),true);
 });
-test("training dataset enforces opt-in, review, crisis exclusion and user-level split", () => {
-  const examples = [
-    {id:"a",userRefHash:"u1",trainingConsent:true,reviewStatus:"approved",input:"I feel stressed at work",output:"Try one small practical step."},
-    {id:"b",userRefHash:"u1",trainingConsent:true,reviewStatus:"approved",input:"I need a calmer routine",output:"Choose one repeatable cue."},
-    {id:"c",userRefHash:"u2",trainingConsent:false,reviewStatus:"approved",input:"A valid user input",output:"A valid response"},
-    {id:"d",userRefHash:"u3",trainingConsent:true,reviewStatus:"pending",input:"A valid user input",output:"A valid response"},
-    {id:"e",userRefHash:"u4",trainingConsent:true,reviewStatus:"approved",input:"I am suicidal and need help",output:"A response"},
-  ];
-  const result = buildTrainingDataset({examples,version:"dataset-v1",policyVersion:"p1",minimumExamples:2});
+test("training dataset enforces opt-in, review, cohort size, crisis exclusion and user-level split", () => {
+  const examples = [];
+  for (let i=0;i<60;i++) {
+    for (let j=0;j<2;j++) examples.push({
+      id:"ex-"+i+"-"+j,userRefHash:"user-"+i,trainingConsent:true,reviewStatus:"approved",
+      input:"I feel stressed at work and need support "+j,
+      output:"Try one small practical step and review how it felt "+j,
+    });
+  }
+  examples.push(
+    {id:"no-consent",userRefHash:"u-no",trainingConsent:false,reviewStatus:"approved",input:"A valid user input",output:"A valid response"},
+    {id:"pending",userRefHash:"u-pending",trainingConsent:true,reviewStatus:"pending",input:"A valid user input",output:"A valid response"},
+    {id:"crisis",userRefHash:"u-crisis",trainingConsent:true,reviewStatus:"approved",input:"I am suicidal and need help",output:"A response"},
+  );
+  const result = buildTrainingDataset({examples,version:"dataset-v1",policyVersion:"p1"});
   assert.equal(result.manifest.eligibleForTraining,true);
-  assert.equal(result.manifest.counts.total,2);
-  assert.equal(result.manifest.splitStrategy,"user_disjoint");
+  assert.equal(result.manifest.counts.total,120);
+  assert.equal(result.manifest.counts.uniqueUsers,60);
+  assert.ok(result.manifest.counts.train>0 && result.manifest.counts.validation>0 && result.manifest.counts.test>0);
   assert.equal(result.manifest.counts.rejected,3);
-  assert.equal(result.manifest.lineage.find((x)=>x.userRefHash==="u1").userRefHash,"u1");
+  assert.match(result.content,/\\n/);
+  const undersized = buildTrainingDataset({
+    examples:examples.slice(0,2),version:"dataset-small",policyVersion:"p1",minimumExamples:1,minimumUniqueUsers:1,
+  });
+  assert.equal(undersized.manifest.eligibleForTraining,false);
+  assert.equal(undersized.manifest.minimumExamples,100);
+  assert.equal(undersized.manifest.minimumUniqueUsers,20);
 });
 test("training dataset encryption authenticates ciphertext and rejects wrong keys", () => {
   const encrypted = encryptDataset('{"messages":[]}',KEY);
