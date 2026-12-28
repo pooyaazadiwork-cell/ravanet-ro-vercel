@@ -71,7 +71,7 @@ All endpoints require `Authorization: Bearer <role-token>`. Tokens are separate 
 - `POST /api/admin/rcls/training/examples/{id}/review`
 - `POST /api/admin/rcls/training/datasets/build`
 - `POST /api/admin/rcls/training/datasets/{id}/review`
-- `GET /api/admin/rcls/training/datasets/{id}/export` (model-owner token only)
+- `GET /api/admin/rcls/training/datasets/{id}/export` (model-owner token only)\n- `POST /api/admin/rcls/training/runs` (model-owner token only; requires a registered provider adapter)\n- `GET /api/admin/rcls/training/runs/{id}` (model-owner token only)\n- `POST /api/admin/rcls/training/runs/{id}/cancel` (model-owner token only)
 
 Candidate claims and lexical conflict flags are proposals, not clinical conclusions. Conflict detection currently uses conservative lexical overlap and polarity signals; it can miss semantic contradictions and can produce false positives. A conflict always remains a human-review item.
 
@@ -97,7 +97,7 @@ Only human-curated examples with current `model_training` consent enter the trai
 - encrypts both example payloads and the resulting JSONL with AES-256-GCM before database persistence;
 - requires distinct privacy, clinical, and model-owner approvals before export.
 
-The provider adapter is a contract only. No fine-tuning job is submitted automatically. Confirm that the selected AI provider supports fine-tuning, retention controls, deletion lineage, evaluation and rollback before implementing its adapter.
+The provider adapter and training-run lifecycle are implemented, but no provider-specific fine-tuning adapter is registered in the current runtime. Therefore training-run endpoints return unavailable until a verified provider adapter is injected. No fine-tuning job is submitted automatically. Confirm that the selected AI provider supports fine-tuning, retention controls, deletion lineage, evaluation and rollback before implementing its adapter.
 
 ## Retention and operational checks
 
