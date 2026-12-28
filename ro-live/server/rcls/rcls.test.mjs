@@ -113,7 +113,7 @@ test("provider analyzer sends only minimized event and bounded RAG evidence", as
   };
   try {
     const analyze = createOpenAICompatibleRclsAnalyzer({baseUrl:"https://example.test/v1",model:"analysis-model",apiKey:"separate-key"});
-    const result = await analyze({text:"minimized user content"},{length:0});
+    const result = await analyze({text:"minimized user content"},[]);
     assert.equal(result.signals[0].type,"retrieval_gap");
     assert.equal(result.claims[0].claim,"A cautious candidate statement");
     assert.match(sent,/minimized user content/);
