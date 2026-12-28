@@ -3,7 +3,7 @@ const STOP = new Set(["the","and","for","with","that","this","from","have","has"
 
 function terms(value) {
   return String(value || "").toLowerCase().replace(/[يى]/g,"ی").replace(/[ك]/g,"ک")
-    .replace(/[^\\p{L}\\p{N}\\s]/gu," ").split(/\\s+/)
+    .replace(/[^\p{L}\p{N}\s]/gu," ").split(/\s+/)
     .filter((x) => x.length > 2 && !STOP.has(x));
 }
 function hasNegation(value) { return terms(value).some((t) => NEGATION.has(t) || t.startsWith("نمی")); }
