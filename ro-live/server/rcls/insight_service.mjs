@@ -54,7 +54,7 @@ export function createRclsService({
             tenantId,userRefHash:observation.user_ref_hash,
             candidateKey:[observation.id,signal.type,signal.label].join(":"),
             candidateType:signal.type,payload:signal,
-            provenance:{ observationId:observation.id,extractor:analyze && !modelAnalysisFailed ? "rcls_hybrid_v1" : "rcls_rules_v1" },
+            provenance:{ observationId:observation.id,tenantId,extractor:analyze && !modelAnalysisFailed ? "rcls_hybrid_v1" : "rcls_rules_v1" },
           });
           candidates.push(candidate);
         }
@@ -72,7 +72,7 @@ export function createRclsService({
             candidateKey:[observation.id,"knowledge_claim",sha256(groundedClaim.claim)].join(":"),
             candidateType:"knowledge_claim",
             payload:{ ...groundedClaim,reviewStatus:"proposed",notClinicalTruth:true },
-            provenance:{ observationId:observation.id,extractor:"rcls_model_analysis",requiresHumanReview:true },
+            provenance:{ observationId:observation.id,tenantId,extractor:"rcls_model_analysis",requiresHumanReview:true },
           });
           candidates.push(candidate);
           const comparison = compareCandidateToRag({ claim:groundedClaim.claim },ragHits);
