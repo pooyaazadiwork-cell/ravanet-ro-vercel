@@ -134,7 +134,7 @@ export function createRclsAdminHandler({
           tenantId,limit:url.searchParams.get("limit") || 50,
         });
         await repository.recordAuditEvent({
-          actorRef:role.reviewerRef,action:"training_examples_viewed",
+          actorRef:reviewerRef,action:"training_examples_viewed",
           objectType:"training_examples",metadata:{count:items.length},
         });
         json(res,200,{items}); return true;
