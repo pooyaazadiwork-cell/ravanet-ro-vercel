@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { keyedDigest } from "./identity.mjs";
 
 const CRISIS = /(خودکشی|خودآسیبی|خودآزاری|آسیب به خود|نمی.?خواهم زنده|نمی.?خوام زنده|به زندگی پایان|suicid|self.?harm|kill myself)/i;
 const SECRET = /(bearer\s+[a-z0-9._~+\/-]+=*|api[_-]?key\s*[:=]|password\s*[:=]|secret\s*[:=])/i;
@@ -31,7 +32,7 @@ export function minimizeText(text, maxChars = 1200) {
   return value.slice(0, Math.max(0, Math.min(Number(maxChars) || 1200, 4000)));
 }
 
-export function minimizeConversation(event) {
+export function minimizeConversation(event,{hashSecret}={}) {
   const messages = Array.isArray(event?.messages) ? event.messages : [];
   const userMessages = messages.filter((m) => m?.role === "user").slice(-4);
   if (!userMessages.length) return { allowed: false, reason: "no_user_messages" };
@@ -46,7 +47,9 @@ export function minimizeConversation(event) {
       text: minimized,
       message_count: userMessages.length,
       language_hint: /[\u0600-\u06FF]/.test(minimized) ? "fa" : "other",
-      source_hash: sha256(messages.map((m) => m?.content || m?.text || "").join("|")),
+      source_hash: hashSecret
+        ? keyedDigest({value:messages.map((m) => m?.content || m?.text || "").join("|"),secret:hashSecret,purpose:"source-event"})
+        : sha256(messages.map((m) => m?.content || m?.text || "").join("|")),
       minimized_at: new Date().toISOString(),
     },
   };
