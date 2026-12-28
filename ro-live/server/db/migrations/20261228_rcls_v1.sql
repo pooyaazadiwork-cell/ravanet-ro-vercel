@@ -63,7 +63,7 @@ CREATE INDEX IF NOT EXISTS release_events_latest_idx ON rcls.knowledge_release_e
 CREATE TABLE IF NOT EXISTS rcls.learning_candidates (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   candidate_key TEXT NOT NULL UNIQUE,
-  candidate_type TEXT NOT NULL CHECK (candidate_type IN ('retrieval_gap','behavior_pattern','knowledge_claim','evaluation_case','training_example','user_correction','explicit_feedback','intent_signal')),
+  candidate_type TEXT NOT NULL CHECK (candidate_type IN ('retrieval_gap','behavior_pattern','knowledge_claim','evaluation_case','training_example','user_correction','explicit_feedback','intent_signal','aggregate_pattern')),
   proposed_payload JSONB NOT NULL,
   provenance JSONB NOT NULL,
   confidence NUMERIC(5,4),
