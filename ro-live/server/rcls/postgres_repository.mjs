@@ -576,8 +576,8 @@ export function createPostgresRclsRepository(pool) {
       try {
         await client.query("BEGIN");
         const { rows: datasetRows } = await client.query(
-          "SELECT id FROM rcls.training_datasets WHERE id=$1 AND status='approved' FOR UPDATE",
-          [input.datasetId],
+          "SELECT id FROM rcls.training_datasets WHERE id=$1 AND status='approved' AND manifest->>'tenantId'=$2 FOR UPDATE",
+          [input.datasetId,input.tenantId],
         );
         if (!datasetRows[0]) throw new Error("approved_training_dataset_required");
         const { rows } = await client.query(
@@ -598,10 +598,10 @@ export function createPostgresRclsRepository(pool) {
       } finally { client.release(); }
     },
 
-    async getTrainingRun(id) {
+    async getTrainingRun(id,tenantId) {
       const { rows } = await pool.query(
-        "SELECT id,dataset_id,provider,base_model,status,metrics,artifact_ref,created_at,completed_at FROM rcls.training_runs WHERE id=$1",
-        [id],
+        "SELECT tr.id,tr.dataset_id,tr.provider,tr.base_model,tr.status,tr.metrics,tr.artifact_ref,tr.created_at,tr.completed_at FROM rcls.training_runs tr JOIN rcls.training_datasets d ON d.id=tr.dataset_id WHERE tr.id=$1 AND d.manifest->>'tenantId'=$2",
+        [id,tenantId],
       );
       return rows[0] || null;
     },
@@ -616,8 +616,9 @@ export function createPostgresRclsRepository(pool) {
            artifact_ref=COALESCE($4,artifact_ref),
            completed_at=CASE WHEN $2 IN ('completed','failed','cancelled','blocked') THEN now() ELSE completed_at END
          WHERE id=$1 AND status NOT IN ('completed','failed','cancelled','blocked')
+           AND EXISTS (SELECT 1 FROM rcls.training_datasets d WHERE d.id=rcls.training_runs.dataset_id AND d.manifest->>'tenantId'=$5)
          RETURNING id,dataset_id,provider,base_model,status,metrics,artifact_ref,created_at,completed_at`,
-        [input.id,input.status,input.metrics ? JSON.stringify(input.metrics) : null,input.artifactRef || null],
+        [input.id,input.status,input.metrics ? JSON.stringify(input.metrics) : null,input.artifactRef || null,input.tenantId],
       );
       if (!rows[0]) throw new Error("training_run_not_found_or_terminal");
       await pool.query(
@@ -631,7 +632,7 @@ export function createPostgresRclsRepository(pool) {
       const client = await pool.connect();
       try {
         await client.query("BEGIN");
-        const { rows } = await client.query("SELECT id,status FROM rcls.training_datasets WHERE id=$1 FOR UPDATE",[input.datasetId]);
+        const { rows } = await client.query("SELECT id,status FROM rcls.training_datasets WHERE id=$1 AND manifest->>'tenantId'=$2 FOR UPDATE",[input.datasetId,input.tenantId]);
         if (!rows[0] || ["revoked","exported"].includes(rows[0].status)) throw new Error("dataset_not_reviewable");
         await client.query(
           "INSERT INTO rcls.training_dataset_reviews(dataset_id,reviewer_ref,reviewer_role,decision,rationale) VALUES ($1,$2,$3,$4,$5)",
@@ -674,10 +675,10 @@ export function createPostgresRclsRepository(pool) {
       } finally { client.release(); }
     },
 
-    async getApprovedTrainingDataset(datasetId) {
+    async getApprovedTrainingDataset(datasetId,tenantId) {
       const { rows } = await pool.query(
-        "SELECT id,version,manifest,content_sha256,encrypted_content,encryption_iv,encryption_tag,status FROM rcls.training_datasets WHERE id=$1 AND status='approved'",
-        [datasetId],
+        "SELECT id,version,manifest,content_sha256,encrypted_content,encryption_iv,encryption_tag,status FROM rcls.training_datasets WHERE id=$1 AND status='approved' AND manifest->>'tenantId'=$2",
+        [datasetId,tenantId],
       );
       return rows[0] || null;
     },
