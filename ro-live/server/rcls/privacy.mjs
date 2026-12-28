@@ -5,7 +5,7 @@ const SECRET = /(bearer\s+[a-z0-9._~+\/-]+=*|api[_-]?key\s*[:=]|password\s*[:=]|
 const PII_PATTERNS = [
   /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi,
   /(?:\+?\d[\d\s().-]{7,}\d)/g,
-  /https?:\/\/\\S+/gi,
+  /https?:\/\/\S+/gi,
   /(?:\b\d{1,3}\.){3}\d{1,3}\b/g,
 ];
 
@@ -24,7 +24,7 @@ export function inspectPrivacy(text) {
 export function minimizeText(text, maxChars = 1200) {
   let value = String(text || "").normalize("NFKC");
   for (const pattern of PII_PATTERNS) value = value.replace(pattern, "[REDACTED]");
-  value = value.replace(/(?:خیابان|کوچه|پلاک|واحد|آدرس)\s*[^،؛.\\n]{3,}/gi, "[LOCATION_REDACTED]");
+  value = value.replace(/(?:خیابان|کوچه|پلاک|واحد|آدرس)\s*[^،؛.\n]{3,}/gi, "[LOCATION_REDACTED]");
   value = value.replace(/\s+/g, " ").trim();
   return value.slice(0, Math.max(0, Math.min(Number(maxChars) || 1200, 4000)));
 }
