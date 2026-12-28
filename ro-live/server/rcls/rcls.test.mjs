@@ -101,7 +101,7 @@ test("training dataset enforces opt-in, review, cohort size, crisis exclusion an
   assert.equal(result.manifest.counts.uniqueUsers,60);
   assert.ok(result.manifest.counts.train>0 && result.manifest.counts.validation>0 && result.manifest.counts.test>0);
   assert.equal(result.manifest.counts.rejected,3);
-  assert.match(result.content,/\\n/);
+  assert.match(result.content,/\n/);
   const undersized = buildTrainingDataset({
     examples:examples.slice(0,2),version:"dataset-small",policyVersion:"p1",minimumExamples:1,minimumUniqueUsers:1,
   });
