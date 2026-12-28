@@ -196,6 +196,7 @@ export function createRclsAdminHandler({
       json(res,404,{error:"rcls_admin_route_not_found"}); return true;
     } catch (error) {
       const status = error?.code === "RCLS_CONSENT_REQUIRED" ? 409
+        : error?.code === "RCLS_ENCRYPTION_KEY_MISSING" ? 503
         : error?.message === "role_not_authorized_for_action" ? 403
         : String(error?.message || "").includes("request_body_too_large") ? 413 : 400;
       json(res,status,{error:String(error?.message || "rcls_request_failed").slice(0,200)});
