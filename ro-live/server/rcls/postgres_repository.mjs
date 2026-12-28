@@ -435,6 +435,50 @@ export function createPostgresRclsRepository(pool) {
       return rows[0];
     },
 
+    async createTrainingRun(input) {
+      const { rows } = await pool.query(
+        `INSERT INTO rcls.training_runs(dataset_id,provider,base_model,config,status)
+         SELECT id,$2,$3,$4::jsonb,'planned' FROM rcls.training_datasets WHERE id=$1 AND status='approved'
+         RETURNING id,dataset_id,provider,base_model,status,created_at`,
+        [input.datasetId,input.provider,input.baseModel,JSON.stringify(input.config || {})],
+      );
+      if (!rows[0]) throw new Error("approved_training_dataset_required");
+      await pool.query(
+        "INSERT INTO rcls.audit_events(actor_ref,action,object_type,object_id,metadata) VALUES ($1,'training_run_created','training_run',$2,$3::jsonb)",
+        [input.actorRef,rows[0].id,JSON.stringify({ datasetId:input.datasetId,provider:input.provider,baseModel:input.baseModel })],
+      );
+      return rows[0];
+    },
+
+    async getTrainingRun(id) {
+      const { rows } = await pool.query(
+        "SELECT id,dataset_id,provider,base_model,status,metrics,artifact_ref,created_at,completed_at FROM rcls.training_runs WHERE id=$1",
+        [id],
+      );
+      return rows[0] || null;
+    },
+
+    async updateTrainingRun(input) {
+      if (!["planned","queued","running","completed","failed","cancelled","blocked"].includes(input.status)) {
+        throw new TypeError("invalid_training_run_status");
+      }
+      const { rows } = await pool.query(
+        `UPDATE rcls.training_runs SET status=$2,
+           metrics=COALESCE($3::jsonb,metrics),
+           artifact_ref=COALESCE($4,artifact_ref),
+           completed_at=CASE WHEN $2 IN ('completed','failed','cancelled','blocked') THEN now() ELSE completed_at END
+         WHERE id=$1 AND status NOT IN ('completed','failed','cancelled','blocked')
+         RETURNING id,dataset_id,provider,base_model,status,metrics,artifact_ref,created_at,completed_at`,
+        [input.id,input.status,input.metrics ? JSON.stringify(input.metrics) : null,input.artifactRef || null],
+      );
+      if (!rows[0]) throw new Error("training_run_not_found_or_terminal");
+      await pool.query(
+        "INSERT INTO rcls.audit_events(actor_ref,action,object_type,object_id,metadata) VALUES ($1,'training_run_status_changed','training_run',$2,$3::jsonb)",
+        [input.actorRef || "system",input.id,JSON.stringify({ status:input.status })],
+      );
+      return rows[0];
+    },
+
     async reviewTrainingDataset(input) {
       const client = await pool.connect();
       try {
