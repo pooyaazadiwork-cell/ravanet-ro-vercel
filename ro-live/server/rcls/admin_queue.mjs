@@ -28,7 +28,7 @@ export function validateCandidateDecision(input) {
   if (!["approve","reject","request_evidence","revise"].includes(input?.decision)) throw new TypeError("invalid_candidate_decision");
   return {
     tenantId:input.tenantId,candidateId:input.candidateId,reviewerRef:String(input.reviewerRef),reviewerRole:input.reviewerRole,
-    decision:input.decision,rationale:String(input.rationale).slice(0,2000),
+    decision:input.decision,rationale:minimizeText(input.rationale,2000),
     evidenceRefs:Array.isArray(input.evidenceRefs) ? input.evidenceRefs.slice(0,20) : [],
   };
 }
