@@ -106,6 +106,7 @@ test("training dataset enforces opt-in, review, cohort size, crisis exclusion an
   );
   const result = buildTrainingDataset({examples,version:"dataset-v1",tenantId:TENANT,policyVersion:"p1"});
   assert.equal(result.manifest.eligibleForTraining,true);
+  assert.equal(result.manifest.fineTuningReady,false);
   assert.equal(result.manifest.counts.total,120);
   assert.equal(result.manifest.counts.uniqueUsers,60);
   assert.ok(result.manifest.counts.train>0 && result.manifest.counts.validation>0 && result.manifest.counts.test>0);
@@ -225,7 +226,7 @@ test("fine-tuning run lifecycle requires an approved dataset and records provide
     exportApprovedDataset:async()=>({
       version:"dataset-v1",content:'{"messages":[]}\n',
       contentSha256:"hash",
-      manifest:{eligibleForTraining:true,counts:{total:120},minimumExamples:100},
+      manifest:{eligibleForTraining:true,fineTuningReady:true,counts:{total:1200,uniqueUsers:60},minimumExamples:1000,minimumUniqueUsers:50},
     }),
   };
   const provider = {
