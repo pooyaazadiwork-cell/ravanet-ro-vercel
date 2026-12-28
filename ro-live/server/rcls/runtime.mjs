@@ -99,10 +99,15 @@ export async function initializeRclsRuntime({
     reviewDataset(input){assertTenant(input.tenantId);return coreTraining.reviewDataset(input);},
     exportApprovedDataset(input){assertTenant(input.tenantId);requireTrainingEncryption();return coreTraining.exportApprovedDataset(input);},
   };
-  const principalVerifier=typeof verifyPrincipal==="function" ? verifyPrincipal
-    : env.RCLS_INTERNAL_AUTH_SECRET
-      ? createRclsHmacPrincipalVerifier({secret:env.RCLS_INTERNAL_AUTH_SECRET,tenantId,repository})
-      : null;
+  let principalVerifier=null,consentBridgeError=null;
+  try {
+    principalVerifier=typeof verifyPrincipal==="function" ? verifyPrincipal
+      : env.RCLS_INTERNAL_AUTH_SECRET
+        ? createRclsHmacPrincipalVerifier({secret:env.RCLS_INTERNAL_AUTH_SECRET,tenantId,repository})
+        : null;
+  } catch {
+    consentBridgeError="internal_auth_secret_invalid";
+  }
   const consentHandler = typeof principalVerifier === "function"
     ? createConsentHttpHandler({
         consentService,service,trainingService,tenantId,identitySecret:env.RCLS_IDENTITY_HMAC_KEY,
@@ -150,7 +155,7 @@ export async function initializeRclsRuntime({
     return {enabled:false,reason:"schema_not_ready",detail:String(error?.message || error).slice(0,160)};
   }
   return {
-    enabled:true,tenantId,trainingEncryptionReady,analysisMode:analyzer ? "provider_assisted_with_rules_fallback" : "rules_only",
+    enabled:true,tenantId,trainingEncryptionReady,consentBridgeError,analysisMode:analyzer ? "provider_assisted_with_rules_fallback" : "rules_only",
     handle:createRclsAdminHandler({
       repository,service,trainingService,trainingRunService,releaseService,retentionService,aggregateService,
       tokens,tenantId,allowedOrigins:String(env.RCLS_ADMIN_ORIGINS || "").split(",").map((x)=>x.trim()).filter(Boolean),
