@@ -116,6 +116,17 @@ CREATE TABLE IF NOT EXISTS rcls.training_examples (
 );
 CREATE INDEX IF NOT EXISTS training_examples_review_idx ON rcls.training_examples(tenant_id,review_status,created_at);
 
+CREATE TABLE IF NOT EXISTS rcls.training_example_reviews (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  example_id UUID NOT NULL REFERENCES rcls.training_examples(id),
+  reviewer_ref TEXT NOT NULL,
+  reviewer_role TEXT NOT NULL CHECK (reviewer_role IN ('privacy_reviewer','clinical_reviewer')),
+  decision TEXT NOT NULL CHECK (decision IN ('approve','reject')),
+  rationale TEXT NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS training_example_reviews_idx ON rcls.training_example_reviews(example_id,reviewer_role,created_at DESC);
+
 CREATE TABLE IF NOT EXISTS rcls.training_datasets (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   version TEXT NOT NULL UNIQUE,
