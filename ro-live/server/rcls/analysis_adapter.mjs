@@ -2,7 +2,7 @@ import { inspectPrivacy } from "./privacy.mjs";
 
 const SIGNAL_TYPES = new Set(["user_correction","explicit_feedback","retrieval_gap","intent_signal","behavior_pattern"]);
 function safeString(value,max) {
-  return String(value || "").replace(/\\s+/g," ").trim().slice(0,max);
+  return String(value || "").replace(/\s+/g," ").trim().slice(0,max);
 }
 function normalizeAnalysis(payload) {
   const signals = Array.isArray(payload?.signals) ? payload.signals : [];
@@ -31,7 +31,7 @@ function normalizeAnalysis(payload) {
 
 export function createOpenAICompatibleRclsAnalyzer({ baseUrl,model,apiKey,timeoutMs = 8000 }) {
   if (!baseUrl || !model || !apiKey) throw new TypeError("independent_rcls_analysis_provider_config_required");
-  const base = String(baseUrl).replace(/\\/+$/,"");
+  const base = String(baseUrl).replace(/\/+$/,"");
   return async function analyze(minimizedEvent,ragChunks = []) {
     const evidence = ragChunks.slice(0,5).map((c) => ({
       id:c.id,title:String(c.title || "").slice(0,160),
