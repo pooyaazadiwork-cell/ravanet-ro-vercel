@@ -607,7 +607,7 @@ export function createPostgresRclsRepository(pool) {
         await client.query("BEGIN");
         await client.query("SELECT set_config('app.tenant_id',$1,true)",[String(input.tenantId)]);
         const { rows: datasetRows } = await client.query(
-          "SELECT id FROM rcls.training_datasets WHERE id=$1 AND tenant_id=$2 AND status='approved' AND manifest->>'tenantId'=$2 FOR UPDATE",
+          "SELECT id FROM rcls.training_datasets WHERE id=$1 AND tenant_id=$2 AND status='approved' FOR UPDATE",
           [input.datasetId,input.tenantId],
         );
         if (!datasetRows[0]) throw new Error("approved_training_dataset_required");
