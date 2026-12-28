@@ -22,8 +22,9 @@ export function createKnowledgeReleaseService(repository,{ getKnownSourceIds = (
       const current = await repository.getReleaseState(releaseId);
       if (!current) throw new Error("release_not_found");
       assertReleaseTransition({ from:current.status,to,actorRole });
-      if (!String(rationale || "").trim()) throw new TypeError("transition_rationale_required");
-      return repository.appendReleaseEvent({ releaseId,status:to,actorRef,actorRole,rationale:minimizeText(rationale,2000) });
+      const safeRationale = minimizeText(rationale,2000);
+      if (safeRationale.trim().length < 12) throw new TypeError("transition_rationale_required");
+      return repository.appendReleaseEvent({ releaseId,status:to,actorRef,actorRole,rationale:safeRationale });
     },
     async activate({ releaseId,actorRef,actorRole,rationale }) {
       const current = await repository.getReleaseState(releaseId);
@@ -32,7 +33,7 @@ export function createKnowledgeReleaseService(repository,{ getKnownSourceIds = (
       const previousId = await repository.getActiveReleaseId();
       const activated = await repository.appendReleaseEvent({
         releaseId,status:"active",actorRef,actorRole,
-        rationale:String(rationale || "Approved release activated").slice(0,2000),
+        rationale:minimizeText(rationale || "Approved release activated",2000),
       });
       if (previousId && previousId !== releaseId) {
         const previous = await repository.getReleaseState(previousId);
