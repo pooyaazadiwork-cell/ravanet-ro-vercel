@@ -106,9 +106,11 @@ export function createPostgresRclsRepository(pool) {
       return tenantTransaction(input.tenantId, async (db) => {
         const { rows } = await db.query(
           `WITH active_consent AS (
-             SELECT id FROM rcls.consent_records
-             WHERE tenant_id=$1 AND user_ref_hash=$2 AND purpose=$3 AND granted=true AND revoked_at IS NULL
-             ORDER BY recorded_at DESC LIMIT 1
+             SELECT id FROM (
+               SELECT id,granted,revoked_at FROM rcls.consent_records
+               WHERE tenant_id=$1 AND user_ref_hash=$2 AND purpose=$3
+               ORDER BY recorded_at DESC LIMIT 1
+             ) latest WHERE granted=true AND revoked_at IS NULL
            )
            INSERT INTO rcls.learning_observations (tenant_id,user_ref_hash,purpose,minimized_payload,source_event_hash,created_at)
            SELECT $1,$2,$3,$4::jsonb,$5,$6 FROM active_consent
@@ -244,9 +246,11 @@ export function createPostgresRclsRepository(pool) {
       return tenantTransaction(input.tenantId, async (db) => {
         const { rows } = await db.query(
           `WITH active_consent AS (
-             SELECT id FROM rcls.consent_records
-             WHERE tenant_id=$6 AND user_ref_hash=$7 AND purpose='quality_analysis' AND granted=true AND revoked_at IS NULL
-             ORDER BY recorded_at DESC LIMIT 1
+             SELECT id FROM (
+               SELECT id,granted,revoked_at FROM rcls.consent_records
+               WHERE tenant_id=$6 AND user_ref_hash=$7 AND purpose='quality_analysis'
+               ORDER BY recorded_at DESC LIMIT 1
+             ) latest WHERE granted=true AND revoked_at IS NULL
            )
            INSERT INTO rcls.learning_candidates (candidate_key,candidate_type,proposed_payload,provenance,confidence)
            SELECT $1,$2,$3::jsonb,$4::jsonb,$5 FROM active_consent
@@ -273,9 +277,11 @@ export function createPostgresRclsRepository(pool) {
       return tenantTransaction(input.tenantId,async (db) => {
         const { rows } = await db.query(
           `WITH active_consent AS (
-             SELECT id FROM rcls.consent_records
-             WHERE tenant_id=$1 AND user_ref_hash=$2 AND purpose='quality_analysis' AND granted=true AND revoked_at IS NULL
-             ORDER BY recorded_at DESC LIMIT 1
+             SELECT id FROM (
+               SELECT id,granted,revoked_at FROM rcls.consent_records
+               WHERE tenant_id=$1 AND user_ref_hash=$2 AND purpose='quality_analysis'
+               ORDER BY recorded_at DESC LIMIT 1
+             ) latest WHERE granted=true AND revoked_at IS NULL
            )
            INSERT INTO rcls.knowledge_conflicts
              (candidate_id,release_id,severity,confidence,conflict_type,claim_candidate,claim_reference,affected_chunk_ids,source_refs,rationale)
@@ -446,9 +452,11 @@ export function createPostgresRclsRepository(pool) {
       return tenantTransaction(input.tenantId, async (db) => {
         const { rows } = await db.query(
           `WITH consent AS (
-             SELECT id FROM rcls.consent_records
-             WHERE tenant_id=$1 AND user_ref_hash=$2 AND purpose='model_training' AND granted=true AND revoked_at IS NULL
-             ORDER BY recorded_at DESC LIMIT 1
+             SELECT id FROM (
+               SELECT id,granted,revoked_at FROM rcls.consent_records
+               WHERE tenant_id=$1 AND user_ref_hash=$2 AND purpose='model_training'
+               ORDER BY recorded_at DESC LIMIT 1
+             ) latest WHERE granted=true AND revoked_at IS NULL
            )
            INSERT INTO rcls.training_examples(tenant_id,user_ref_hash,consent_record_id,encrypted_payload,encryption_iv,encryption_tag,source_ref)
            SELECT $1,$2,consent.id,$3,$4,$5,$6 FROM consent RETURNING id,review_status`,
