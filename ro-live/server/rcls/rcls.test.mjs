@@ -132,7 +132,7 @@ test("provider analyzer sends only minimized event and bounded RAG evidence", as
     sent = options.body;
     return {ok:true,json:async()=>({choices:[{message:{content:JSON.stringify({
       signals:[{type:"retrieval_gap",label:"possible_gap",confidence:0.6}],
-      knowledge_claims:[{claim:"A cautious candidate statement",confidence:0.4,source_refs:["S1"],related_chunk_ids:["C1"]}],
+      knowledge_claims:[{claim:"A cautious candidate statement",confidence:0.4,source_refs:["S1"],related_chunk_ids:["C1"],possible_conflict:true,conflict_rationale:"The source describes a different outcome."}],
     })}}]})};
   };
   try {
@@ -140,9 +140,41 @@ test("provider analyzer sends only minimized event and bounded RAG evidence", as
     const result = await analyze({text:"minimized user content"},[]);
     assert.equal(result.signals[0].type,"retrieval_gap");
     assert.equal(result.claims[0].claim,"A cautious candidate statement");
+    assert.equal(result.claims[0].possible_conflict,true);
+    assert.equal(result.claims[0].conflict_rationale,"The source describes a different outcome.");
     assert.match(sent,/minimized user content/);
     assert.doesNotMatch(sent,/raw_history|user_id|phone_number/);
   } finally { globalThis.fetch = originalFetch; }
+});
+test("model-flagged semantic contradiction creates a review issue without lexical overlap", async () => {
+  const conflicts=[];
+  const repository = {
+    listConsent:async()=>[{purpose:"quality_analysis",granted:true,recorded_at:"2026-12-28T10:00:00Z"}],
+    claimNextObservation:async()=>({
+      id:"observation-semantic",user_ref_hash:"hashed-user",
+      minimized_payload:{text:"A minimized interaction"},
+    }),
+    upsertCandidate:async()=>({id:"candidate-semantic"}),
+    getActiveReleaseId:async()=>"release-active",
+    createConflict:async(input)=>{conflicts.push(input);return {id:"conflict-semantic"};},
+    finishObservation:async()=>{},
+  };
+  const chunks=[{id:"C1",title:"CBT evidence",text:"CBT can help some people; effects vary by context.",source_ids:["S1"]}];
+  const service=createRclsService({
+    repository,getKnowledgeChunks:()=>chunks,
+    analyze:async()=>({signals:[],claims:[{
+      claim:"This intervention guarantees complete success in every situation",
+      confidence:0.7,source_refs:["S1"],related_chunk_ids:["C1"],
+      possible_conflict:true,conflict_rationale:"The source states that outcomes vary by context.",
+    }]}),
+    retrieveKnowledge:async()=>chunks,
+  });
+  const result=await service.analyzeNext({tenantId:TENANT});
+  assert.equal(result.processed,true);
+  assert.equal(conflicts.length,1);
+  assert.equal(conflicts[0].conflict_type,"semantic_possible_conflict");
+  assert.equal(conflicts[0].severity,"review");
+  assert.deepEqual(conflicts[0].source_refs,["S1"]);
 });
 test("consent service hashes authenticated subjects before persistence", async () => {
   let recorded = null;
