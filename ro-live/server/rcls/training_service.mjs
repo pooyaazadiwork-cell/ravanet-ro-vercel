@@ -2,7 +2,6 @@ import { createHash } from "node:crypto";
 import { requireConsent } from "./consent.mjs";
 import { inspectPrivacy,minimizeText } from "./privacy.mjs";
 import { buildTrainingDataset } from "./training_dataset_builder.mjs";
-import { createHash } from "node:crypto";
 import { encryptDataset,decryptDataset } from "./dataset_vault.mjs";
 
 export function createTrainingService(repository,{ encryptionKey = process.env.RCLS_DATASET_ENCRYPTION_KEY } = {}) {
