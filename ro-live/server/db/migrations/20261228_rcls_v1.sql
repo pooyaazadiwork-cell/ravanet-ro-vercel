@@ -209,7 +209,7 @@ CREATE POLICY training_examples_tenant_isolation ON rcls.training_examples
 -- Bootstrap an immutable baseline release so conflict tickets always cite a release.
 INSERT INTO rcls.knowledge_releases(version,manifest,content_sha256,status,created_by)
 VALUES ('rcls-knowledge-v1.0.0','{"schemaVersion":1,"version":"rcls-knowledge-v1.0.0","entries":[],"bootstrap":true}'::jsonb,
-'eac777279809e4fbaef0ee159149b13141887d2ab271bc4aa7edeba45841adff','active','system')
+'fedcfcd51adb1b0987cc3b39dcc5d7855098535b4487b1e4f12c19b2161ebc52','active','system')
 ON CONFLICT (version) DO NOTHING;
 INSERT INTO rcls.knowledge_release_events(release_id,status,actor_ref,actor_role,rationale)
 SELECT id,'active','system','system','Bootstrap baseline; no clinical overlay content.'
