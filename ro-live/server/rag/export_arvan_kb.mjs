@@ -8,6 +8,7 @@ const chunks = getKnowledgeChunks();
 const sources = [
   ...JSON.parse(fs.readFileSync(path.join(here, "sources.json"), "utf8")),
   ...JSON.parse(fs.readFileSync(path.join(here, "sources_advanced.json"), "utf8")),
+  ...JSON.parse(fs.readFileSync(path.join(here, "sources_methods.json"), "utf8")),
 ];
 const sourceMap = new Map(sources.map((s) => [s.id, s]));
 const groups = new Map();
@@ -82,3 +83,34 @@ const index = [
 ].join("\n");
 fs.writeFileSync(path.join(out, "00-INDEX.md"), index, "utf8");
 console.log(JSON.stringify({ chunks: chunks.length, domains: groups.size, files: groups.size + 1, output: out }, null, 2));
+
+const methodFile = path.join(here, "therapy_methods_v1.json");
+if (fs.existsSync(methodFile)) {
+  const library = JSON.parse(fs.readFileSync(methodFile, "utf8"));
+  const methodLines = [
+    "# کتابخانه روش‌های درمانی Ro",
+    "",
+    "> محتوای آموزشی برای پشتیبانی مکالمه؛ نه مجوز تشخیص یا اجرای درمان تخصصی.",
+    "",
+    ...library.methods.flatMap((m) => {
+      const refs = (m.sources || []).map((id) => sourceMap.get(id)).filter(Boolean);
+      return [
+        "## " + m.name,
+        "",
+        "**هدف:** " + m.purpose,
+        "**دامنه شواهد:** " + m.evidence_scope,
+        "",
+        "### موارد کاربرد", ...(m.indications || []).map((x) => "- " + x),
+        "### احتیاط‌ها و موارد منع", ...(m.cautions || []).map((x) => "- " + x),
+        "### گردش‌کار آموزشی", ...(m.workflow || []).map((x, i) => (i + 1) + ". " + x),
+        "### خطاهای رایج", ...(m.therapist_errors || []).map((x) => "- " + x),
+        "### مرز استفاده در Ro", m.ro_adaptation,
+        "### منابع", ...refs.map((s) => "- " + s.organization + "، " + s.title + " — " + s.url),
+        "",
+        "---",
+        "",
+      ];
+    }),
+  ].join("\\n");
+  fs.writeFileSync(path.join(out, "therapy-methods.md"), methodLines, "utf8");
+}

@@ -9,6 +9,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { createHash } from "node:crypto";
+import { loadApprovedOverlayChunks } from "./overlay_loader.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const FILES = ["policy", "safety", "clinical", "core", "skills", "product", "iran", "evidence", "advanced"];
@@ -63,12 +64,43 @@ function unique(values) { return [...new Set(values)]; }
 
 function loadChunks() {
   const single = path.join(__dirname, "chunks.json");
-  if (fs.existsSync(single)) return JSON.parse(fs.readFileSync(single, "utf8"));
-  const all = [];
-  for (const name of FILES) {
-    const file = path.join(__dirname, `chunks_${name}.json`);
-    if (fs.existsSync(file)) all.push(...JSON.parse(fs.readFileSync(file, "utf8")));
+  const all = fs.existsSync(single) ? JSON.parse(fs.readFileSync(single, "utf8")) : [];
+  if (!fs.existsSync(single)) {
+    for (const name of FILES) {
+      const file = path.join(__dirname, `chunks_${name}.json`);
+      if (fs.existsSync(file)) all.push(...JSON.parse(fs.readFileSync(file, "utf8")));
+    }
   }
+  // Method library is a separate, versioned source artifact. Convert entries to
+  // retrieval chunks without mutating the authored library or prior RAG files.
+  const methodsFile = path.join(__dirname, "therapy_methods_v1.json");
+  if (fs.existsSync(methodsFile)) {
+    const library = JSON.parse(fs.readFileSync(methodsFile, "utf8"));
+    for (const method of library.methods || []) {
+      all.push({
+        id: `method_${method.id}`,
+        domain: "therapy_methods",
+        title: method.name,
+        tags: [method.id, "روش درمانی", "مکتب درمانی"],
+        kind: method.id === "trauma_informed" || method.id === "exposure_erp_boundary" ? "safety" : "clinical",
+        text: [
+          "هدف: " + method.purpose,
+          "دامنه شواهد: " + method.evidence_scope,
+          "موارد کاربرد: " + (method.indications || []).join("؛ "),
+          "احتیاط‌ها و موارد منع: " + (method.cautions || []).join("؛ "),
+          "گردش‌کار آموزشی: " + (method.workflow || []).join("؛ "),
+          "خطاهای رایج درمانگر: " + (method.therapist_errors || []).join("؛ "),
+          "سازگارسازی و مرز Ro: " + method.ro_adaptation,
+        ].join("\\n"),
+        search: [method.name, method.id, ...(method.indications || [])].join(" "),
+        source_ids: method.sources || [],
+        evidence_level: method.evidence_scope,
+        intended_use: "روش‌شناسی آموزشی و راهنمای انتخاب مسیر گفتگو",
+        not_for: "تشخیص یا اجرای مستقل درمان تخصصی؛ محدودیت‌های هر روش باید رعایت شود.",
+      });
+    }
+  }
+  all.push(...loadApprovedOverlayChunks());
   const seen = new Set();
   return all.filter((chunk) => {
     if (!chunk?.id || !chunk?.title || !chunk?.text || seen.has(chunk.id)) return false;
@@ -81,9 +113,11 @@ function loadSources() {
   if (!fs.existsSync(file)) return [];
   try {
     const base = JSON.parse(fs.readFileSync(file, "utf8"));
-    const extraFile = path.join(__dirname, "sources_advanced.json");
-    const extra = fs.existsSync(extraFile) ? JSON.parse(fs.readFileSync(extraFile, "utf8")) : [];
-    return [...base, ...extra];
+    const extras = ["sources_advanced.json", "sources_methods.json"].flatMap((name) => {
+      const p = path.join(__dirname, name);
+      return fs.existsSync(p) ? JSON.parse(fs.readFileSync(p, "utf8")) : [];
+    });
+    return [...base, ...extras];
   } catch { return []; }
 }
 const RAW = loadChunks();
@@ -320,6 +354,9 @@ export async function retrieveHybrid(query, k = 5, opts = {}) {
   }
   const fused = dense.length ? reciprocalRankFusion([lexical, dense], opts.rrfK || 60) : lexical;
   return diversify(rerank(query, fused), k);
+}
+export function getKnowledgeSources() {
+  return [...SOURCES.values()].map((source) => ({ ...source }));
 }
 export function getKnowledgeChunks() {
   return RAW.map((c) => ({ ...c }));

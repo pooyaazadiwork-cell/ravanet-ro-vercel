@@ -1,0 +1,61 @@
+[
+  {
+    "id": "beck_cbt_academy",
+    "organization": "Beck Institute",
+    "title": "CBT Resources and Training",
+    "url": "https://beckinstitute.org/"
+  },
+  {
+    "id": "contextualscience_act",
+    "organization": "Association for Contextual Behavioral Science",
+    "title": "ACT resources",
+    "url": "https://contextualscience.org/"
+  },
+  {
+    "id": "behavioraltech_dbt",
+    "organization": "Behavioral Tech",
+    "title": "DBT training and resources",
+    "url": "https://behavioraltech.org/"
+  },
+  {
+    "id": "motivationalinterviewing_network",
+    "organization": "MINT",
+    "title": "Motivational Interviewing resources",
+    "url": "https://motivationalinterviewing.org/"
+  },
+  {
+    "id": "nice_ng222",
+    "organization": "NICE",
+    "title": "Depression in adults NG222",
+    "year": 2022,
+    "url": "https://www.nice.org.uk/guidance/ng222"
+  },
+  {
+    "id": "nice_ng116",
+    "organization": "NICE",
+    "title": "PTSD NG116",
+    "year": 2018,
+    "url": "https://www.nice.org.uk/guidance/ng116"
+  },
+  {
+    "id": "nice_cg31",
+    "organization": "NICE",
+    "title": "OCD CG31",
+    "year": 2005,
+    "url": "https://www.nice.org.uk/guidance/cg31"
+  },
+  {
+    "id": "who_pmplus",
+    "organization": "WHO",
+    "title": "Problem Management Plus training manual",
+    "year": 2025,
+    "url": "https://www.who.int/publications/i/item/9789240109926"
+  },
+  {
+    "id": "apa_ebpp_core",
+    "organization": "APA",
+    "title": "Evidence-based practice in psychology",
+    "year": 2021,
+    "url": "https://www.apa.org/practice/guidelines/evidence-based-statement"
+  }
+]

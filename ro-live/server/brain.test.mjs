@@ -52,11 +52,11 @@ test("explicit self-harm denial is not classified as ideation", () => {
 
 test("RAG loads the expanded evidence knowledge pack", () => {
   const stats = ragStats();
-  assert.ok(stats.chunks >= 160, `expected >=160 chunks, got ${stats.chunks}`);
+  assert.ok(stats.chunks >= 175, `expected >=175 chunks, got ${stats.chunks}`);
   assert.ok(stats.kinds.includes("clinical"));
   assert.ok(stats.kinds.includes("safety"));
   assert.ok(stats.kinds.includes("skills"));
-  assert.ok(stats.sources >= 25);
+  assert.ok(stats.sources >= 30);
   assert.equal(stats.missingSourceIds.length, 0);
 });
 test("RAG retrieves practical CBT knowledge for a thought interpretation", () => {
@@ -115,4 +115,19 @@ test("RRF combines lexical and semantic rankings without comparing raw scores", 
   const fused = reciprocalRankFusion([[{chunk:a,score:99},{chunk:b,score:2}],[{chunk:b,score:0.99},{chunk:a,score:0.2}]]);
   assert.equal(fused[0].chunk.id, "cbt_cycle_map");
   assert.ok(fused.some((row) => row.chunk.id === "cbt_fact_story"));
+});
+
+test("RAG indexes the structured therapy-method library", () => {
+  const stats = ragStats();
+  assert.ok(stats.chunks >= 175);
+  const hits = retrieve("شناخت درمانی رفتاری CBT پرسش سقراطی و چرخه فکر احساس رفتار", 5);
+  assert.ok(hits.some((h) => h.id === "method_cbt"));
+});
+test("RAG retrieves ACT values and defusion with scope boundaries", () => {
+  const hits = retrieve("ACT فاصله گیری از فکر ارزش ها و اقدام متعهدانه", 5);
+  assert.ok(hits.some((h) => h.id === "method_act"));
+});
+test("RAG retrieves DBT safety boundary for crisis language", () => {
+  const hits = retrieve("DBT مهارت تحمل پریشانی خودآسیبی و خطر", 5);
+  assert.ok(hits.some((h) => h.kind === "safety"));
 });
