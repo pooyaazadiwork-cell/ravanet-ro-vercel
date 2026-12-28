@@ -109,10 +109,11 @@ export async function initializeRclsRuntime({
        WHERE table_schema='rcls' AND (
          (table_name='learning_observations' AND column_name IN ('consent_record_id','purpose','privacy_status')) OR
          (table_name='learning_candidates' AND column_name IN ('tenant_id','user_ref_hash')) OR
-         (table_name='knowledge_conflicts' AND column_name IN ('tenant_id','user_ref_hash'))
+         (table_name='knowledge_conflicts' AND column_name IN ('tenant_id','user_ref_hash')) OR
+         (table_name='training_datasets' AND column_name IN ('tenant_id'))
        )`,
     );
-    if(Number(schemaCheck.rows?.[0]?.present || 0)!==7) throw new Error("rcls_schema_contract_mismatch");
+    if(Number(schemaCheck.rows?.[0]?.present || 0)!==8) throw new Error("rcls_schema_contract_mismatch");
   } catch (error) {
     await pool.end();
     return {enabled:false,reason:"schema_not_ready",detail:String(error?.message || error).slice(0,160)};
