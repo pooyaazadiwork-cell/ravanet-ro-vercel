@@ -40,6 +40,10 @@ export function createRclsAdminHandler({ repository,service,trainingService,rele
     const role = resolveRole(req.headers.authorization,tokens);
     if (!role) { json(res,401,{ error:"unauthorized" }); return true; }
     try {
+      if (req.method === "GET" && url.pathname === "/api/admin/rcls/candidates") {
+        const items = await queue.listCandidates({ status:url.searchParams.get("status") || "proposed",limit:url.searchParams.get("limit") || 50 });
+        json(res,200,{ items }); return true;
+      }
       if (req.method === "GET" && url.pathname === "/api/admin/rcls/conflicts") {
         const items = await queue.list({ status:url.searchParams.get("status") || "open",limit:url.searchParams.get("limit") || 50 });
         json(res,200,{ items }); return true;
@@ -78,6 +82,13 @@ export function createRclsAdminHandler({ repository,service,trainingService,rele
         const body = await readBody(req);
         const input = { releaseId:releaseMatch[1],to:body.to,actorRef:body.reviewerRef,actorRole:role,rationale:body.rationale };
         const result = body.to === "active" ? await releaseService.activate(input) : await releaseService.transition(input);
+        json(res,200,result); return true;
+      }
+      const candidateMatch = url.pathname.match(/^\\/api\\/admin\\/rcls\\/candidates\\/([0-9a-f-]+)\\/decision$/i);
+      if (req.method === "POST" && candidateMatch) {
+        requireRole(role,["admin","clinical_reviewer","privacy_reviewer"]);
+        const body = await readBody(req);
+        const result = await queue.decideCandidate({ ...body,candidateId:candidateMatch[1],reviewerRole:role });
         json(res,200,result); return true;
       }
       const conflictMatch = url.pathname.match(/^\\/api\\/admin\\/rcls\\/conflicts\\/([0-9a-f-]+)\\/decision$/i);
