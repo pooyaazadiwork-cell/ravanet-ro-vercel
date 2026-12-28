@@ -201,7 +201,7 @@ CREATE INDEX IF NOT EXISTS audit_object_idx ON rcls.audit_events(object_type,obj
 
 -- Tenant isolation for all rows containing user-linked content.
 DO $$ DECLARE t TEXT; BEGIN
-  FOREACH t IN ARRAY ARRAY['consent_records','learning_observations','training_examples'] LOOP
+  FOREACH t IN ARRAY ARRAY['consent_records','learning_observations','learning_candidates','knowledge_conflicts','training_examples'] LOOP
     EXECUTE format('ALTER TABLE rcls.%I ENABLE ROW LEVEL SECURITY', t);
     EXECUTE format('ALTER TABLE rcls.%I FORCE ROW LEVEL SECURITY', t);
   END LOOP;
@@ -216,6 +216,14 @@ CREATE POLICY observations_tenant_isolation ON rcls.learning_observations
   WITH CHECK (tenant_id = NULLIF(current_setting('app.tenant_id', true), '')::uuid);
 DROP POLICY IF EXISTS training_examples_tenant_isolation ON rcls.training_examples;
 CREATE POLICY training_examples_tenant_isolation ON rcls.training_examples
+  USING (tenant_id = NULLIF(current_setting('app.tenant_id', true), '')::uuid)
+  WITH CHECK (tenant_id = NULLIF(current_setting('app.tenant_id', true), '')::uuid);
+DROP POLICY IF EXISTS candidates_tenant_isolation ON rcls.learning_candidates;
+CREATE POLICY candidates_tenant_isolation ON rcls.learning_candidates
+  USING (tenant_id = NULLIF(current_setting('app.tenant_id', true), '')::uuid)
+  WITH CHECK (tenant_id = NULLIF(current_setting('app.tenant_id', true), '')::uuid);
+DROP POLICY IF EXISTS conflicts_tenant_isolation ON rcls.knowledge_conflicts;
+CREATE POLICY conflicts_tenant_isolation ON rcls.knowledge_conflicts
   USING (tenant_id = NULLIF(current_setting('app.tenant_id', true), '')::uuid)
   WITH CHECK (tenant_id = NULLIF(current_setting('app.tenant_id', true), '')::uuid);
 
