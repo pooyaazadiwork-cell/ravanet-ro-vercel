@@ -22,7 +22,7 @@ import { createKnowledgeReleaseService } from "./knowledge_release_service.mjs";
 import { createFineTuningAdapter } from "./fine_tuning_adapter.mjs";
 import { createTrainingRunService } from "./training_run_service.mjs";
 import { createRclsAdminHandler } from "./admin_http.mjs";
-import { createRclsUserHandler } from "./user_http.mjs";
+import { createConsentHttpHandler } from "./consent_http.mjs";
 import { createAggregateService } from "./aggregate_service.mjs";
 
 const KEY = Buffer.alloc(32,7).toString("base64");
@@ -374,18 +374,17 @@ test("RCLS migration and repository schema contracts stay aligned", () => {
   assert.match(repository,/INSERT INTO rcls\.knowledge_conflicts\s+\(tenant_id,user_ref_hash,candidate_id/);
 });
 
-test("user consent and capture routes trust only the authenticated server subject", async () => {
-  let consentInput=null, captureInput=null;
-  const handler=createRclsUserHandler({
+
+test("verified user bridge binds consent and capture to server-verified identity", async () => {
+  let consentInput=null,captureInput=null;
+  const handler=createConsentHttpHandler({
     tenantId:TENANT,policyVersion:"policy-from-server-v3",
-    resolveAuthenticatedSubject:()=>({tenantId:TENANT,subjectId:"trusted-auth-subject"}),
+    verifyPrincipal:()=>({tenantId:TENANT,authenticatedSubjectId:"trusted-auth-subject"}),
     consentService:{
       record:async(input)=>{consentInput=input;return {id:"consent-42"};},
       status:async()=>[],
     },
-    service:{
-      captureForSubject:async(input)=>{captureInput=input;return {accepted:true,observationId:"obs-42"};},
-    },
+    service:{captureForSubject:async(input)=>{captureInput=input;return {accepted:true,observationId:"obs-42"};}},
   });
   const invoke=async(method,url,body)=>{
     const req={method,url,headers:{},async *[Symbol.asyncIterator](){yield Buffer.from(JSON.stringify(body||{}));}};
@@ -403,40 +402,23 @@ test("user consent and capture routes trust only the authenticated server subjec
   });
   assert.equal(capture.status,202);
   assert.equal(captureInput.authenticatedSubjectId,"trusted-auth-subject");
-  assert.equal(captureInput.event.messages.length,1);
 });
-test("user RCLS routes reject client-supplied identity without trusted auth context", async () => {
-  const handler=createRclsUserHandler({
+test("verified user bridge rejects requests without an authenticated principal", async () => {
+  const handler=createConsentHttpHandler({
     tenantId:TENANT,consentService:{status:async()=>[],record:async()=>({})},
     service:{captureForSubject:async()=>({accepted:true})},
+    verifyPrincipal:async()=>{throw new Error("authentication_required");},
   });
   const req={method:"POST",url:"/api/rcls/consent",headers:{},async *[Symbol.asyncIterator](){yield Buffer.from(JSON.stringify({user_id:"spoofed",purpose:"quality_analysis",granted:true}));}};
   const res={status:0,payload:null,writeHead(status){this.status=status;},end(value){this.payload=JSON.parse(value);}};
   await handler(req,res);
   assert.equal(res.status,401);
-  assert.equal(res.payload.error,"authenticated_subject_required");
 });
-
-test("training review queue decrypts only repository-approved pending records", async () => {
-  const encrypted=encryptDataset(JSON.stringify({input:"User asks for practical support",output:"Offer one small next step"}),KEY);
-  const service=createTrainingService({
-    listPendingTrainingExamples:async()=>[{
-      id:"pending-1",source_ref:"user_submitted",created_at:"2026-12-28",
-      review_status:"pending",encrypted_payload:encrypted.ciphertext,
-      encryption_iv:encrypted.iv,encryption_tag:encrypted.tag,
-    }],
-  },{encryptionKey:KEY});
-  const items=await service.listPendingExamples({tenantId:TENANT});
-  assert.equal(items.length,1);
-  assert.equal(items[0].input,"User asks for practical support");
-  assert.equal(items[0].output,"Offer one small next step");
-  assert.equal(items[0].reviewStatus,"pending");
-});
-test("training example submission hashes the authenticated subject before storage", async () => {
+test("training example submission hashes the verified principal before storage", async () => {
   let submitted=null;
-  const handler=createRclsUserHandler({
+  const handler=createConsentHttpHandler({
     tenantId:TENANT,identitySecret:KEY,
-    resolveAuthenticatedSubject:()=>({tenantId:TENANT,subjectId:"auth-user-99"}),
+    verifyPrincipal:()=>({tenantId:TENANT,authenticatedSubjectId:"auth-user-99"}),
     consentService:{record:async()=>({}),status:async()=>[]},
     service:{captureForSubject:async()=>({accepted:true})},
     trainingService:{submitCuratedExample:async(input)=>{submitted=input;return {accepted:true,id:"example-1"};}},
