@@ -24,7 +24,7 @@ export function createAggregateService(repository) {
             windowStart:signal.window_start,generatedAt:new Date().toISOString(),
           },
         });
-        candidates.push(row);
+        if (row) candidates.push(row);
       }
       return {windowDays:days,minimumUsers:threshold,signals:signals.length,candidates};
     },
