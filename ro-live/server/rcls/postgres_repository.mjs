@@ -45,6 +45,13 @@ export function createPostgresRclsRepository(pool) {
         );
         if (!input.granted && input.purpose === "quality_analysis") {
           await db.query(
+            `UPDATE rcls.learning_candidates SET status='rejected',
+             proposed_payload='{"redacted":true}'::jsonb,
+             provenance='{"reason":"aggregate_recompute_required"}'::jsonb
+             WHERE candidate_type='aggregate_pattern' AND provenance->>'tenantId'=$1`,
+            [input.tenantId],
+          );
+          await db.query(
             `UPDATE rcls.knowledge_conflicts SET status='resolved_reject',claim_candidate='[REDACTED]',
              claim_reference='[REDACTED]',affected_chunk_ids='{}',source_refs='[]'::jsonb,
              rationale='Consent revoked; derived evidence redacted',resolved_at=now()
@@ -202,6 +209,15 @@ export function createPostgresRclsRepository(pool) {
           observationsRedacted += redacted.length;
         }
 
+        if (observationsRedacted > 0) {
+          await db.query(
+            `UPDATE rcls.learning_candidates SET status='rejected',
+             proposed_payload='{"redacted":true}'::jsonb,
+             provenance='{"reason":"aggregate_recompute_required"}'::jsonb
+             WHERE candidate_type='aggregate_pattern' AND provenance->>'tenantId'=$1`,
+            [tenantId],
+          );
+        }
         const { rows: expiredExamples } = await db.query(
           "SELECT id,user_ref_hash FROM rcls.training_examples WHERE tenant_id=$1 AND expires_at<=now() AND encrypted_payload IS NOT NULL ORDER BY user_ref_hash,id",
           [tenantId],
