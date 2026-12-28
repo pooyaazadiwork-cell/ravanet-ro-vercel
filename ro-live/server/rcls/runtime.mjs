@@ -11,7 +11,7 @@ import { createTrainingRunService } from "./training_run_service.mjs";
 import { createAggregateService } from "./aggregate_service.mjs";
 import { getKnowledgeChunks,getKnowledgeSources,retrieveHybrid } from "../rag/retrieve.mjs";
 
-export async function initializeRclsRuntime({ env = process.env,trainingProviders = {} } = {}) {
+export async function initializeRclsRuntime({env=process.env,trainingProviders={}}={}) {
   if (env.RCLS_ENABLED !== "true") return {enabled:false,reason:"disabled_by_default"};
   if (!env.DATABASE_URL) return {enabled:false,reason:"database_url_missing"};
   const tenantId = String(env.RCLS_TENANT_ID || "");
@@ -42,20 +42,49 @@ export async function initializeRclsRuntime({ env = process.env,trainingProvider
   const analyzer = analysisConfigured ? createOpenAICompatibleRclsAnalyzer({
     baseUrl:env.RCLS_ANALYSIS_BASE_URL,model:env.RCLS_ANALYSIS_MODEL,apiKey:env.RCLS_ANALYSIS_API_KEY,
   }) : null;
-  const service = createRclsService({
+  const coreService = createRclsService({
     repository,getKnowledgeChunks,identitySecret:env.RCLS_IDENTITY_HMAC_KEY,
     analyze:analyzer,retrieveKnowledge:(text)=>retrieveHybrid(text,5),
   });
-  const trainingService = createTrainingService(repository,{encryptionKey:env.RCLS_DATASET_ENCRYPTION_KEY});
+  const coreTraining = createTrainingService(repository,{encryptionKey:env.RCLS_DATASET_ENCRYPTION_KEY});
   const releaseService = createKnowledgeReleaseService(repository,{getKnownSourceIds:()=>getKnowledgeSources().map((source)=>source.id)});
-  const consentService = createConsentService(repository,{identitySecret:env.RCLS_IDENTITY_HMAC_KEY});
-  const retentionService = createRetentionService(repository);
-  const aggregateService = createAggregateService(repository);
+  const coreConsent = createConsentService(repository,{identitySecret:env.RCLS_IDENTITY_HMAC_KEY});
+  const coreRetention = createRetentionService(repository);
+  const coreAggregate = createAggregateService(repository);
   const providerName = String(env.RCLS_FINETUNE_PROVIDER || "");
   const provider = providerName ? trainingProviders[providerName] : null;
-  const trainingRunService = provider ? createTrainingRunService({
-    repository,trainingService,providerAdapter:createFineTuningAdapter(provider),providerName,
+  const coreTrainingRun = provider ? createTrainingRunService({
+    repository,trainingService:coreTraining,providerAdapter:createFineTuningAdapter(provider),providerName,
   }) : null;
+  const assertTenant = (value) => {
+    if (String(value || "") !== tenantId) throw new Error("rcls_tenant_scope_violation");
+  };
+  const service = {
+    captureForSubject(input){assertTenant(input.tenantId);return coreService.captureForSubject(input);},
+    capture(input){assertTenant(input.tenantId);return coreService.capture(input);},
+    analyzeNext(){return coreService.analyzeNext({tenantId});},
+  };
+  const consentService = {
+    record(input){assertTenant(input.tenantId);return coreConsent.record(input);},
+    status(input){assertTenant(input.tenantId);return coreConsent.status(input);},
+  };
+  const trainingService = {
+    submitCuratedExample(input){assertTenant(input.tenantId);return coreTraining.submitCuratedExample(input);},
+    reviewExample(input){assertTenant(input.tenantId);return coreTraining.reviewExample(input);},
+    buildDataset(input){assertTenant(input.tenantId);return coreTraining.buildDataset(input);},
+    reviewDataset(input){assertTenant(input.tenantId);return coreTraining.reviewDataset(input);},
+    exportApprovedDataset(input){assertTenant(input.tenantId);return coreTraining.exportApprovedDataset(input);},
+  };
+  const retentionService = {purgeExpired(){return coreRetention.purgeExpired({tenantId});}};
+  const aggregateService = {
+    list(input={}){if(input.tenantId) assertTenant(input.tenantId);return coreAggregate.list({...input,tenantId});},
+    aggregate(input={}){if(input.tenantId) assertTenant(input.tenantId);return coreAggregate.aggregate({...input,tenantId});},
+  };
+  const trainingRunService = coreTrainingRun ? {
+    submit(input){assertTenant(input.tenantId);return coreTrainingRun.submit(input);},
+    sync(input){assertTenant(input.tenantId);return coreTrainingRun.sync(input);},
+    cancel(input){assertTenant(input.tenantId);return coreTrainingRun.cancel(input);},
+  } : null;
   try {
     await pool.query("SELECT 1 FROM rcls.consent_records LIMIT 0");
     await pool.query("SELECT 1 FROM rcls.knowledge_release_events LIMIT 0");
@@ -68,13 +97,12 @@ export async function initializeRclsRuntime({ env = process.env,trainingProvider
     return {enabled:false,reason:"schema_not_ready",detail:String(error?.message || error).slice(0,160)};
   }
   return {
-    enabled:true,tenantId,
-    analysisMode:analyzer ? "provider_assisted_with_rules_fallback" : "rules_only",
+    enabled:true,tenantId,analysisMode:analyzer ? "provider_assisted_with_rules_fallback" : "rules_only",
     handle:createRclsAdminHandler({
       repository,service,trainingService,trainingRunService,releaseService,retentionService,aggregateService,
       tokens,tenantId,allowedOrigins:String(env.RCLS_ADMIN_ORIGINS || "").split(",").map((x)=>x.trim()).filter(Boolean),
     }),
-    service,trainingService,trainingRunService,releaseService,consentService,retentionService,aggregateService,repository,
+    service,trainingService,trainingRunService,releaseService,consentService,retentionService,aggregateService,
     async close(){await pool.end();},
   };
 }
