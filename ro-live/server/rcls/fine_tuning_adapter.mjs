@@ -4,8 +4,14 @@ export function createFineTuningAdapter(provider) {
   }
   return {
     async submit({ dataset, approval, baseModel, config = {} }) {
-      if (!dataset?.manifest?.eligibleForTraining || dataset.manifest.counts?.total < dataset.manifest.minimumExamples) {
-        throw new Error("dataset_below_training_threshold");
+      const manifest=dataset?.manifest || {};
+      const counts=manifest.counts || {};
+      const fineTuningMinimumExamples=Math.max(1000,Number(manifest.minimumExamples)||1000);
+      const fineTuningMinimumUsers=Math.max(50,Number(manifest.minimumUniqueUsers)||50);
+      if (!manifest.eligibleForTraining || manifest.fineTuningReady!==true ||
+          Number(counts.total||0)<fineTuningMinimumExamples ||
+          Number(counts.uniqueUsers||0)<fineTuningMinimumUsers) {
+        throw new Error("fine_tuning_dataset_threshold_not_met");
       }
       if (dataset.status !== "approved" || approval?.privacy !== true || approval?.clinical !== true || approval?.modelOwner !== true) {
         throw new Error("dataset_and_three_party_approval_required");
