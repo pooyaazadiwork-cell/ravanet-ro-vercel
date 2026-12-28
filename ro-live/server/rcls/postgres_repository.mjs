@@ -532,6 +532,25 @@ export function createPostgresRclsRepository(pool) {
       }, input.userRefHash);
     },
 
+    async listPendingTrainingExamples(tenantId,limit=50) {
+      return tenantTransaction(tenantId,async (db) => {
+        const { rows } = await db.query(
+          `SELECT e.id,e.encrypted_payload,e.encryption_iv,e.encryption_tag,e.source_ref,e.created_at,e.review_status
+           FROM rcls.training_examples e
+           JOIN LATERAL (
+             SELECT granted FROM rcls.consent_records c
+             WHERE c.tenant_id=e.tenant_id AND c.user_ref_hash=e.user_ref_hash AND c.purpose='model_training'
+             ORDER BY c.recorded_at DESC LIMIT 1
+           ) latest ON latest.granted=true
+           WHERE e.tenant_id=$1 AND e.review_status='pending' AND e.expires_at>now()
+             AND e.encrypted_payload IS NOT NULL
+           ORDER BY e.created_at LIMIT $2`,
+          [tenantId,Math.max(1,Math.min(Number(limit)||50,100))],
+        );
+        return rows;
+      });
+    },
+
     async reviewTrainingExample(input) {
       return tenantTransaction(input.tenantId, async (db) => {
         const { rows } = await db.query(
