@@ -254,6 +254,60 @@ export function createPostgresRclsRepository(pool) {
       });
     },
 
+    async saveTrainingDataset(input) {
+      const { rows } = await pool.query(
+        `INSERT INTO rcls.training_datasets(version,manifest,content_sha256,consent_audit,split_strategy,status,encrypted_content,encryption_iv,encryption_tag)
+         VALUES ($1,$2::jsonb,$3,$4::jsonb,'user_disjoint','draft',$5,$6,$7) RETURNING id,version,status`,
+        [input.version,JSON.stringify(input.manifest),input.contentSha256,JSON.stringify(input.consentAudit),input.encrypted.ciphertext,input.encrypted.iv,input.encrypted.tag],
+      );
+      await pool.query(
+        "INSERT INTO rcls.audit_events(actor_ref,action,object_type,object_id,after_hash,metadata) VALUES ('system','training_dataset_created','training_dataset',$1,$2,$3::jsonb)",
+        [rows[0].id,input.contentSha256,JSON.stringify({ version:input.version, counts:input.manifest.counts })],
+      );
+      return rows[0];
+    },
+
+    async reviewTrainingDataset(input) {
+      const client = await pool.connect();
+      try {
+        await client.query("BEGIN");
+        const { rows } = await client.query("SELECT id,status FROM rcls.training_datasets WHERE id=$1 FOR UPDATE",[input.datasetId]);
+        if (!rows[0] || ["revoked","exported"].includes(rows[0].status)) throw new Error("dataset_not_reviewable");
+        await client.query(
+          "INSERT INTO rcls.training_dataset_reviews(dataset_id,reviewer_ref,reviewer_role,decision,rationale) VALUES ($1,$2,$3,$4,$5)",
+          [input.datasetId,input.reviewerRef,input.reviewerRole,input.decision,input.rationale],
+        );
+        const { rows: latest } = await client.query(
+          `SELECT DISTINCT ON (reviewer_role) reviewer_role,decision FROM rcls.training_dataset_reviews
+           WHERE dataset_id=$1 ORDER BY reviewer_role,created_at DESC`,
+          [input.datasetId],
+        );
+        const decisions = new Map(latest.map((row) => [row.reviewer_role,row.decision]));
+        const next = input.decision === "reject" ? "revoked"
+          : ["privacy_reviewer","clinical_reviewer","model_owner"].every((role) => decisions.get(role) === "approve") ? "approved"
+          : decisions.get("privacy_reviewer") === "approve" && decisions.get("clinical_reviewer") === "approve" ? "clinical_review"
+          : decisions.get("privacy_reviewer") === "approve" ? "privacy_review" : "draft";
+        await client.query("UPDATE rcls.training_datasets SET status=$2,approved_at=CASE WHEN $2='approved' THEN now() ELSE NULL END WHERE id=$1",[input.datasetId,next]);
+        await client.query(
+          "INSERT INTO rcls.audit_events(actor_ref,action,object_type,object_id,metadata) VALUES ($1,'training_dataset_reviewed','training_dataset',$2,$3::jsonb)",
+          [input.reviewerRef,input.datasetId,JSON.stringify({ role:input.reviewerRole,decision:input.decision,status:next })],
+        );
+        await client.query("COMMIT");
+        return { datasetId:input.datasetId,status:next };
+      } catch (error) {
+        await client.query("ROLLBACK").catch(() => {});
+        throw error;
+      } finally { client.release(); }
+    },
+
+    async getApprovedTrainingDataset(datasetId) {
+      const { rows } = await pool.query(
+        "SELECT id,version,manifest,content_sha256,encrypted_content,encryption_iv,encryption_tag,status FROM rcls.training_datasets WHERE id=$1 AND status='approved'",
+        [datasetId],
+      );
+      return rows[0] || null;
+    },
+
     async listApprovedTrainingExamples(tenantId) {
       return tenantTransaction(tenantId, async (db) => {
         const { rows } = await db.query(
