@@ -21,6 +21,7 @@ import { createConsentService } from "./consent_service.mjs";
 import { createKnowledgeReleaseService } from "./knowledge_release_service.mjs";
 import { createFineTuningAdapter } from "./fine_tuning_adapter.mjs";
 import { createTrainingRunService } from "./training_run_service.mjs";
+import { createRclsAdminHandler } from "./admin_http.mjs";
 
 const KEY = Buffer.alloc(32,7).toString("base64");
 const TENANT = "10000000-0000-4000-8000-000000000001";
@@ -237,6 +238,39 @@ test("fine-tuning run lifecycle requires an approved dataset and records provide
   const synced = await service.sync({runId:"run-1",actorRef:"owner-1"});
   assert.equal(synced.status,"completed");
   await assert.rejects(()=>service.cancel({runId:"run-1"}),/not_cancellable/);
+});
+test("admin reviewer identity comes from the configured role token", async () => {
+  let decision = null;
+  const repository = {
+    listAdminQueue:async()=>[],
+    decideConflict:async(input)=>{decision=input;return {status:"in_review"};},
+  };
+  const adminToken = "test-admin-token-1234567890-abcdef";
+  const clinicalToken = "test-clinical-token-1234567890";
+  const handler = createRclsAdminHandler({
+    repository,service:{},trainingService:{},releaseService:{},retentionService:{},
+    tokens:{
+      admin:{token:adminToken,reviewerRef:"admin-identity"},
+      clinical_reviewer:{token:clinicalToken,reviewerRef:"clinical-identity"},
+    },
+  });
+  const body = JSON.stringify({decision:"approve",rationale:"Clinical evidence and source scope reviewed.",reviewerRef:"spoofed-client-name"});
+  const req = {
+    method:"POST",
+    url:"/api/admin/rcls/conflicts/12345678-1234-1234-1234-123456789012/decision",
+    headers:{authorization:"Bearer "+clinicalToken},
+    async *[Symbol.asyncIterator](){yield Buffer.from(body);},
+  };
+  const res = {
+    status:0,payload:null,
+    writeHead(status){this.status=status;},
+    end(value){this.payload=JSON.parse(value);},
+  };
+  await handler(req,res);
+  assert.equal(res.status,200);
+  assert.equal(decision.reviewerRole,"clinical_reviewer");
+  assert.equal(decision.reviewerRef,"clinical-identity");
+  assert.notEqual(decision.reviewerRef,"spoofed-client-name");
 });
 test("RCLS capture requires consent and never stores a crisis event", async () => {
   let inserted = 0;
