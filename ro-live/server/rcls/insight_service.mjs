@@ -1,5 +1,5 @@
 import { requireConsent } from "./consent.mjs";
-import { minimizeConversation,minimizeText } from "./privacy.mjs";
+import { minimizeConversation,minimizeText,inspectPrivacy } from "./privacy.mjs";
 import { extractInteractionSignals } from "./insight_extractor.mjs";
 import { compareCandidateToRag } from "./contradiction_detector.mjs";
 import { hashUserReference,keyedDigest } from "./identity.mjs";
@@ -62,8 +62,10 @@ export function createRclsService({
         const availableChunkIds = new Set(ragHits.map((chunk)=>chunk.id));
         const availableSourceIds = new Set(ragHits.flatMap((chunk)=>chunk.source_ids || []));
         for (const proposed of modelAnalysis.claims || []) {
+          const safeClaim=minimizeText(proposed.claim,600);
+          if(safeClaim.length<12 || !inspectPrivacy(safeClaim).allowed) continue;
           const groundedClaim = {
-            ...proposed,
+            ...proposed,claim:safeClaim,
             related_chunk_ids:(proposed.related_chunk_ids || []).filter((id)=>availableChunkIds.has(id)),
             source_refs:(proposed.source_refs || []).filter((id)=>availableSourceIds.has(id)),
           };
