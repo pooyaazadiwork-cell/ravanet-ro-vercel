@@ -114,7 +114,8 @@ CREATE TABLE IF NOT EXISTS rcls.training_examples (
   source_ref TEXT NOT NULL,
   review_status TEXT NOT NULL DEFAULT 'pending' CHECK (review_status IN ('pending','approved','rejected')),
   reviewed_by TEXT,
-  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  expires_at TIMESTAMPTZ NOT NULL DEFAULT (now() + interval '180 days')
 );
 CREATE INDEX IF NOT EXISTS training_examples_review_idx ON rcls.training_examples(tenant_id,review_status,created_at);
 
