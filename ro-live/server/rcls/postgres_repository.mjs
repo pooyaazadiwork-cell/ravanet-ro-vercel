@@ -44,6 +44,7 @@ export function createPostgresRclsRepository(pool) {
           ["user:"+input.userRefHash,rows[0].id,JSON.stringify({ purpose:input.purpose,granted:input.granted,policyVersion:input.policyVersion })],
         );
         if (!input.granted && input.purpose === "quality_analysis") {
+          await db.query("SELECT pg_advisory_xact_lock(hashtextextended($1,0))",[String(input.tenantId)+":_aggregate_"]);
           await db.query(
             `UPDATE rcls.learning_candidates SET status='rejected',
              proposed_payload='{"redacted":true}'::jsonb,
@@ -211,6 +212,7 @@ export function createPostgresRclsRepository(pool) {
         }
 
         if (observationsRedacted > 0) {
+          await db.query("SELECT pg_advisory_xact_lock(hashtextextended($1,0))",[String(tenantId)+":_aggregate_"]);
           await db.query(
             `UPDATE rcls.learning_candidates SET status='rejected',
              proposed_payload='{"redacted":true}'::jsonb,
