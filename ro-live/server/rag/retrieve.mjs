@@ -355,6 +355,9 @@ export async function retrieveHybrid(query, k = 5, opts = {}) {
   const fused = dense.length ? reciprocalRankFusion([lexical, dense], opts.rrfK || 60) : lexical;
   return diversify(rerank(query, fused), k);
 }
+export function getKnowledgeSources() {
+  return [...SOURCES.values()].map((source) => ({ ...source }));
+}
 export function getKnowledgeChunks() {
   return RAW.map((c) => ({ ...c }));
 }
