@@ -20,7 +20,6 @@ jobs:
       - run: node --test ro-live/server/brain.test.mjs
       - run: node ro-live/server/rag/evaluate.mjs
       - run: node --check ro-live/server/rag/retrieve.mjs
-      - run: node --check ro-live/server/db/migrations/20261228_rcls_v1.sql
       - run: node --check ro-live/server/rag/export_arvan_kb.mjs
       - run: node ro-live/server/rag/export_arvan_kb.mjs
       - run: cd ro-live/server/rag && zip -r arvan-kb-upload.zip arvan-kb
