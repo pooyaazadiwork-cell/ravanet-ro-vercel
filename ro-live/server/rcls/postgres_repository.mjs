@@ -110,19 +110,14 @@ export function createPostgresRclsRepository(pool) {
              WHERE tenant_id=$1 AND user_ref_hash=$2 AND purpose=$3 AND granted=true AND revoked_at IS NULL
              ORDER BY recorded_at DESC LIMIT 1
            )
-           INSERT INTO rcls.learning_observations
-             (tenant_id,user_ref_hash,consent_record_id,observation_type,minimized_payload,source_event_hash,privacy_status,analysis_status)
-           SELECT $1,$2,active_consent.id,'interaction_signal',$4::jsonb,$5,'passed','queued'
-           FROM active_consent RETURNING id`,
-          [input.tenantId,input.userRefHash,input.purpose,JSON.stringify(input.payload),input.sourceEventHash],
+           INSERT INTO rcls.learning_observations (tenant_id,user_ref_hash,purpose,minimized_payload,source_event_hash,created_at)
+           SELECT $1,$2,$3,$4::jsonb,$5,$6 FROM active_consent
+           RETURNING id,analysis_status`,
+          [input.tenantId,input.userRefHash,input.purpose,JSON.stringify(input.payload),input.sourceEventHash,input.createdAt],
         );
-        if (!rows[0]) {
-          const error = new Error("consent_revoked_or_missing");
-          error.code = "RCLS_CONSENT_REQUIRED";
-          throw error;
-        }
+        if (!rows[0]) { const error = new Error("quality_analysis_consent_required"); error.code = "RCLS_CONSENT_REQUIRED"; throw error; }
         return rows[0];
-      }, input.userRefHash);
+      },input.userRefHash);
     },
 
     async claimNextObservation(tenantId) {
