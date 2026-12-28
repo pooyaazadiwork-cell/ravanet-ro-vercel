@@ -60,9 +60,19 @@ Optional:
 - `RCLS_ADMIN_ORIGINS` — comma-separated exact browser origins
 - `RCLS_PG_SSL=true` when required by the database provider
 - `RCLS_ANALYSIS_BASE_URL`, `RCLS_ANALYSIS_MODEL`, `RCLS_ANALYSIS_API_KEY` — independent quality-analysis model credentials; do not reuse or modify Ro chat model keys
-- `RCLS_DATASET_ENCRYPTION_KEY` — base64-encoded 32-byte AES-256-GCM key
+`RCLS_DATASET_ENCRYPTION_KEY` — base64-encoded 32-byte AES-256-GCM key; required before training-example submission, reviewer decryption, dataset building or export can operate.
 
 Fine-tuning remains unavailable in the current HTTP runtime until a provider adapter is explicitly injected into `initializeRclsRuntime({trainingProviders})`. No ArvanCloud or other provider is assumed to support fine-tuning.
+
+## Scheduled worker
+
+The worker is an explicit one-shot command intended for Liara Cron or another trusted scheduler. It is not started inside the web server and does not run automatically.
+
+- Analyze up to 10 queued observations by default: `RCLS_WORKER_ACTION=analyze node ro-live/server/rcls/worker.mjs`
+- Build privacy-thresholded aggregates: `RCLS_WORKER_ACTION=aggregate node ro-live/server/rcls/worker.mjs`
+- Run retention cleanup: `RCLS_WORKER_ACTION=retention node ro-live/server/rcls/worker.mjs`
+
+For analysis, set `RCLS_WORKER_MAX_JOBS` (1–100). Aggregate runs accept `RCLS_AGGREGATE_WINDOW_DAYS` and `RCLS_AGGREGATE_MINIMUM_USERS`. Run retention daily and aggregate weekly; choose analysis cadence based on consented queue volume and model-provider budget. Use the same secret environment values as the RCLS backend; do not put credentials in command arguments or logs.
 
 ## Database and rollout
 
