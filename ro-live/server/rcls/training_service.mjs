@@ -62,8 +62,9 @@ export function createTrainingService(repository,{ encryptionKey = process.env.R
     async reviewDataset(input) {
       if (!["privacy_reviewer","clinical_reviewer","model_owner"].includes(input.reviewerRole)) throw new Error("three_party_dataset_review_required");
       if (!["approve","reject"].includes(input.decision)) throw new Error("invalid_dataset_decision");
-      if (String(input.rationale || "").trim().length < 12) throw new Error("review_rationale_too_short");
-      return repository.reviewTrainingDataset({ ...input,rationale:String(input.rationale).slice(0,2000) });
+      const rationale = minimizeText(input.rationale,2000);
+      if (rationale.trim().length < 12) throw new Error("review_rationale_too_short");
+      return repository.reviewTrainingDataset({ ...input,rationale });
     },
 
     async exportApprovedDataset({ datasetId,tenantId }) {
