@@ -52,10 +52,12 @@ test("explicit self-harm denial is not classified as ideation", () => {
 
 test("RAG loads the expanded evidence knowledge pack", () => {
   const stats = ragStats();
-  assert.ok(stats.chunks >= 120, `expected >=120 chunks, got ${stats.chunks}`);
+  assert.ok(stats.chunks >= 160, `expected >=160 chunks, got ${stats.chunks}`);
   assert.ok(stats.kinds.includes("clinical"));
   assert.ok(stats.kinds.includes("safety"));
   assert.ok(stats.kinds.includes("skills"));
+  assert.ok(stats.sources >= 25);
+  assert.equal(stats.missingSourceIds.length, 0);
 });
 test("RAG retrieves practical CBT knowledge for a thought interpretation", () => {
   const hits = retrieve("همکارم جوابم رو نداد و فکر می‌کنم ازم بدش میاد", 5);
