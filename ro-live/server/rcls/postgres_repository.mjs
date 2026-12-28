@@ -255,22 +255,20 @@ export function createPostgresRclsRepository(pool) {
     },
 
     async reviewTrainingExample(input) {
-      const client = await pool.connect();
-      try {
-        await client.query("BEGIN");
-        const { rows } = await client.query(
+      return tenantTransaction(input.tenantId, async (db) => {
+        const { rows } = await db.query(
           `SELECT e.id,e.user_ref_hash,e.tenant_id,e.review_status,
              (SELECT granted FROM rcls.consent_records c WHERE c.tenant_id=e.tenant_id AND c.user_ref_hash=e.user_ref_hash AND c.purpose='model_training' ORDER BY recorded_at DESC LIMIT 1) AS consent_active
-           FROM rcls.training_examples e WHERE e.id=$1 FOR UPDATE`,
-          [input.exampleId],
+           FROM rcls.training_examples e WHERE e.id=$1 AND e.tenant_id=$2 FOR UPDATE`,
+          [input.exampleId,input.tenantId],
         );
         if (!rows[0] || rows[0].review_status !== "pending") throw new Error("training_example_not_reviewable");
         if (rows[0].consent_active !== true) throw new Error("training_consent_revoked");
-        await client.query(
+        await db.query(
           "INSERT INTO rcls.training_example_reviews(example_id,reviewer_ref,reviewer_role,decision,rationale) VALUES ($1,$2,$3,$4,$5)",
           [input.exampleId,input.reviewerRef,input.reviewerRole,input.decision,input.rationale],
         );
-        const { rows: latest } = await client.query(
+        const { rows: latest } = await db.query(
           `SELECT DISTINCT ON (reviewer_role) reviewer_role,decision FROM rcls.training_example_reviews
            WHERE example_id=$1 ORDER BY reviewer_role,created_at DESC`,
           [input.exampleId],
@@ -278,17 +276,13 @@ export function createPostgresRclsRepository(pool) {
         const decisions = new Map(latest.map((row) => [row.reviewer_role,row.decision]));
         const status = input.decision === "reject" || [...decisions.values()].includes("reject") ? "rejected"
           : decisions.get("privacy_reviewer") === "approve" && decisions.get("clinical_reviewer") === "approve" ? "approved" : "pending";
-        await client.query("UPDATE rcls.training_examples SET review_status=$2,reviewed_by=$3 WHERE id=$1",[input.exampleId,status,input.reviewerRef]);
-        await client.query(
+        await db.query("UPDATE rcls.training_examples SET review_status=$2,reviewed_by=$3 WHERE id=$1",[input.exampleId,status,input.reviewerRef]);
+        await db.query(
           "INSERT INTO rcls.audit_events(actor_ref,action,object_type,object_id,metadata) VALUES ($1,'training_example_reviewed','training_example',$2,$3::jsonb)",
           [input.reviewerRef,input.exampleId,JSON.stringify({ role:input.reviewerRole,decision:input.decision,status })],
         );
-        await client.query("COMMIT");
         return { exampleId:input.exampleId,status };
-      } catch (error) {
-        await client.query("ROLLBACK").catch(() => {});
-        throw error;
-      } finally { client.release(); }
+      });
     },
 
     async saveTrainingDataset(input) {
