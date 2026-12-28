@@ -34,7 +34,7 @@ function requireRole(role,allowed) {
 }
 
 export function createRclsAdminHandler({
-  repository,service,trainingService,trainingRunService,releaseService,retentionService,tokens,allowedOrigins = [],
+  repository,service,trainingService,trainingRunService,releaseService,retentionService,aggregateService,tokens,allowedOrigins = [],
 }) {
   if (!repository || !service || String(tokens?.admin?.token || "").length < 32 || !tokens?.admin?.reviewerRef) {
     throw new Error("rcls_admin_runtime_not_configured");
@@ -55,9 +55,26 @@ export function createRclsAdminHandler({
         const items = await queue.list({status:url.searchParams.get("status") || "open",limit:url.searchParams.get("limit") || 50});
         json(res,200,{items}); return true;
       }
+      if (req.method === "GET" && url.pathname === "/api/admin/rcls/aggregates") {
+        requireRole(role,["admin","model_owner"]);
+        const tenantId = url.searchParams.get("tenantId");
+        if (!tenantId) { json(res,400,{error:"tenant_id_required"}); return true; }
+        const items = await aggregateService.list({
+          tenantId,windowDays:url.searchParams.get("windowDays") || 30,
+          minimumUsers:url.searchParams.get("minimumUsers") || 5,
+        });
+        json(res,200,{items}); return true;
+      }
       if (req.method === "GET" && url.pathname === "/api/admin/rcls/candidates") {
         const items = await queue.listCandidates({status:url.searchParams.get("status") || "proposed",limit:url.searchParams.get("limit") || 50});
         json(res,200,{items}); return true;
+      }
+      if (req.method === "POST" && url.pathname === "/api/admin/rcls/worker/aggregate") {
+        requireRole(role,["admin","model_owner"]);
+        const body = await readBody(req);
+        if (!body.tenantId) { json(res,400,{error:"tenant_id_required"}); return true; }
+        const result = await aggregateService.aggregate(body);
+        json(res,200,result); return true;
       }
       if (req.method === "POST" && url.pathname === "/api/admin/rcls/worker/retention") {
         requireRole(role,["admin"]);
