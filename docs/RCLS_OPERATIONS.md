@@ -54,14 +54,14 @@ Role credentials:
 - `RCLS_CLINICAL_REVIEW_TOKEN`, `RCLS_CLINICAL_REVIEWER_REF`
 - `RCLS_PRIVACY_REVIEW_TOKEN`, `RCLS_PRIVACY_REVIEWER_REF`
 - `RCLS_MODEL_OWNER_TOKEN`, `RCLS_MODEL_OWNER_REF`
-- `RCLS_INTERNAL_AUTH_SECRET` — base64-encoded secret with at least 32 decoded bytes, shared only between the trusted Ravanet backend and the RCLS server. Required for the built-in HMAC bridge; not a client credential.
+- `RCLS_INTERNAL_AUTH_SECRET` — base64-encoded secret with at least 32 decoded bytes, shared only between the trusted Ravanet backend and the RCLS server. Required for the built-in HMAC bridge; if omitted, user routes remain 503 unless a custom verifier is injected. Never a client credential.
 
 Optional:
 - `RCLS_CONSENT_POLICY_VERSION` (default `rcls-consent-v1`)
 - `RCLS_ADMIN_ORIGINS` — comma-separated exact browser origins
 - `RCLS_PG_SSL=true` when required by the database provider
 - `RCLS_ANALYSIS_BASE_URL`, `RCLS_ANALYSIS_MODEL`, `RCLS_ANALYSIS_API_KEY` — independent quality-analysis model credentials; do not reuse or modify Ro chat model keys
-`RCLS_DATASET_ENCRYPTION_KEY` — base64-encoded 32-byte AES-256-GCM key; required before training-example submission, reviewer decryption, dataset building or export can operate.
+- `RCLS_DATASET_ENCRYPTION_KEY` — base64-encoded 32-byte AES-256-GCM key; required before training-example submission, reviewer decryption, dataset building or export can operate.
 
 Fine-tuning remains unavailable in the current HTTP runtime until a provider adapter is explicitly injected into `initializeRclsRuntime({trainingProviders})`. No ArvanCloud or other provider is assumed to support fine-tuning.
 
