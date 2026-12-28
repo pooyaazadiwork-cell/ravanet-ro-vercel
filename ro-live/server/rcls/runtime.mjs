@@ -109,6 +109,14 @@ export async function initializeRclsRuntime({
   } : null;
   try {
     await pool.query("SELECT 1 FROM rcls.consent_records LIMIT 0");
+    await pool.query("SELECT 1 FROM rcls.learning_observations LIMIT 0");
+    await pool.query("SELECT 1 FROM rcls.learning_candidates LIMIT 0");
+    await pool.query("SELECT 1 FROM rcls.knowledge_conflicts LIMIT 0");
+    await pool.query("SELECT 1 FROM rcls.knowledge_releases LIMIT 0");
+    await pool.query("SELECT 1 FROM rcls.knowledge_release_events LIMIT 0");
+    await pool.query("SELECT 1 FROM rcls.training_datasets LIMIT 0");
+    await pool.query("SELECT 1 FROM rcls.review_decisions LIMIT 0");
+    await pool.query("SELECT 1 FROM rcls.audit_events LIMIT 0");
     await pool.query("SELECT 1 FROM rcls.knowledge_release_events LIMIT 0");
     await pool.query("SELECT 1 FROM rcls.training_dataset_reviews LIMIT 0");
     await pool.query("SELECT 1 FROM rcls.training_example_reviews LIMIT 0");
