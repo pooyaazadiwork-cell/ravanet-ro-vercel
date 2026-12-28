@@ -581,6 +581,16 @@ export function createPostgresRclsRepository(pool) {
           "UPDATE rcls.training_datasets SET status=$2,approved_at=CASE WHEN $2='approved' THEN now() ELSE NULL END,encrypted_content=CASE WHEN $2='revoked' THEN NULL ELSE encrypted_content END,encryption_iv=CASE WHEN $2='revoked' THEN NULL ELSE encryption_iv END,encryption_tag=CASE WHEN $2='revoked' THEN NULL ELSE encryption_tag END WHERE id=$1",
           [input.datasetId,next],
         );
+        if (next === "revoked") {
+          await client.query(
+            "UPDATE rcls.training_runs SET status='blocked' WHERE dataset_id=$1 AND status IN ('planned','queued','running')",
+            [input.datasetId],
+          );
+          await client.query(
+            "UPDATE rcls.model_releases SET status='rolled_back' WHERE training_run_id IN (SELECT id FROM rcls.training_runs WHERE dataset_id=$1) AND status IN ('candidate','canary','active')",
+            [input.datasetId],
+          );
+        }
         await client.query(
           "INSERT INTO rcls.audit_events(actor_ref,action,object_type,object_id,metadata) VALUES ($1,'training_dataset_reviewed','training_dataset',$2,$3::jsonb)",
           [input.reviewerRef,input.datasetId,JSON.stringify({ role:input.reviewerRole,decision:input.decision,status:next })],
