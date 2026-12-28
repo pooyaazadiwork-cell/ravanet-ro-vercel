@@ -60,7 +60,7 @@ Consent revocation is append-only. It blocks and redacts queued quality observat
 All endpoints require `Authorization: Bearer <role-token>`. Tokens are separate by role and must not be sent to the browser. Reviewer identities are bound to server-side token configuration; client-supplied reviewer names are ignored. Provision distinct human identities for privacy, clinical and model-owner approvals. The reviewer reference is configured server-side beside each role token; client-supplied names are ignored.
 
 - `GET /api/admin/rcls/conflicts?status=open`
-- `GET /api/admin/rcls/candidates?status=proposed`
+- `GET /api/admin/rcls/candidates?status=proposed`\n- `GET /api/admin/rcls/aggregates?tenantId=...`\n- `POST /api/admin/rcls/worker/aggregate` with `{ "tenantId": "...", "windowDays": 30, "minimumUsers": 5 }`
 - `POST /api/admin/rcls/worker/analyze` with `{ "tenantId": "..." }`
 - `POST /api/admin/rcls/worker/retention` with `{ "tenantId": "..." }`
 - `POST /api/admin/rcls/conflicts/{id}/decision`
@@ -73,7 +73,7 @@ All endpoints require `Authorization: Bearer <role-token>`. Tokens are separate 
 - `POST /api/admin/rcls/training/datasets/{id}/review`
 - `GET /api/admin/rcls/training/datasets/{id}/export` (model-owner token only)\n- `POST /api/admin/rcls/training/runs` (model-owner token only; requires a registered provider adapter)\n- `GET /api/admin/rcls/training/runs/{id}` (model-owner token only)\n- `POST /api/admin/rcls/training/runs/{id}/cancel` (model-owner token only)
 
-Candidate claims and lexical conflict flags are proposals, not clinical conclusions. Conflict detection currently uses conservative lexical overlap and polarity signals; it can miss semantic contradictions and can produce false positives. A conflict always remains a human-review item.
+Cross-user aggregation exposes only signal labels and counts after a minimum of five distinct users; no user hashes or raw text are included. Revocation/retention invalidates tenant aggregates for recomputation. Candidate claims, aggregate patterns and lexical conflict flags are proposals, not clinical conclusions. Conflict detection currently uses conservative lexical overlap and polarity signals; it can miss semantic contradictions and can produce false positives. A conflict always remains a human-review item.
 
 ## Knowledge release workflow
 
