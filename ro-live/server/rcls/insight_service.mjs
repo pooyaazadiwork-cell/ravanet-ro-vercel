@@ -2,8 +2,9 @@ import { requireConsent } from "./consent.mjs";
 import { minimizeConversation } from "./privacy.mjs";
 import { extractInteractionSignals } from "./insight_extractor.mjs";
 import { compareCandidateToRag } from "./contradiction_detector.mjs";
+import { hashUserReference } from "./identity.mjs";
 
-export function createRclsService({ repository, getKnowledgeChunks, clock = () => new Date() }) {
+export function createRclsService({ repository, getKnowledgeChunks, identitySecret = process.env.RCLS_IDENTITY_HMAC_KEY, clock = () => new Date() }) {
   if (!repository) throw new TypeError("rcls_repository_required");
   return {
     async capture({ tenantId, userRefHash, purpose = "quality_analysis", event }) {
