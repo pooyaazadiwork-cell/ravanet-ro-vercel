@@ -5,7 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { inspectPrivacy,minimizeText,minimizeConversation,sha256 } from "./privacy.mjs";
 import { hasActiveConsent,validateConsentInput } from "./consent.mjs";
-import { hashUserReference } from "./identity.mjs";
+import { hashUserReference,keyedDigest } from "./identity.mjs";
 import { extractInteractionSignals } from "./insight_extractor.mjs";
 import { compareCandidateToRag } from "./contradiction_detector.mjs";
 import { buildKnowledgeRelease,assertReleaseTransition,canonicalJson } from "./knowledge_releases.mjs";
@@ -520,4 +520,18 @@ test("internal HMAC bridge rejects altered payloads and expired signatures", asy
   });
   const expired={method:"POST",url:"/api/rcls/consent",headers:expiredHeaders,async *[Symbol.asyncIterator](){yield Buffer.from(original);}};
   await assert.rejects(()=>verify(expired),/authentication_required/);
+});
+
+test("persisted source and signal fingerprints use domain-separated HMACs", () => {
+  const event={messages:[{role:"user",content:"این کمک کرد، لطفاً یک تمرین پیشنهاد بده"}]};
+  const plain=minimizeConversation(event);
+  const protectedEvent=minimizeConversation(event,{hashSecret:KEY});
+  assert.notEqual(protectedEvent.payload.source_hash,plain.payload.source_hash);
+  assert.equal(protectedEvent.payload.source_hash,keyedDigest({
+    value:event.messages[0].content,secret:KEY,purpose:"source-event",
+  }));
+  const signal=extractInteractionSignals({text:event.messages[0].content},{hashSecret:KEY})[0];
+  assert.equal(signal.evidence_hash,keyedDigest({
+    value:event.messages[0].content,secret:KEY,purpose:"signal-evidence",
+  }));
 });
