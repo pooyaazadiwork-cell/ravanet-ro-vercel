@@ -3,7 +3,7 @@ import { createRclsService } from "./insight_service.mjs";
 import { createTrainingService } from "./training_service.mjs";
 import { createKnowledgeReleaseService } from "./knowledge_release_service.mjs";
 import { createConsentService } from "./consent_service.mjs";
-import { createConsentHttpHandler } from "./consent_http.mjs";
+import { createRclsUserHandler } from "./user_http.mjs";
 import { createRetentionService } from "./retention_service.mjs";
 import { createRclsAdminHandler } from "./admin_http.mjs";
 import { createOpenAICompatibleRclsAnalyzer } from "./analysis_adapter.mjs";
@@ -12,7 +12,9 @@ import { createTrainingRunService } from "./training_run_service.mjs";
 import { createAggregateService } from "./aggregate_service.mjs";
 import { getKnowledgeChunks,getKnowledgeSources,retrieveHybrid } from "../rag/retrieve.mjs";
 
-export async function initializeRclsRuntime({env=process.env,trainingProviders={},verifyPrincipal=null}={}) {
+export async function initializeRclsRuntime({
+  env=process.env,trainingProviders={},resolveAuthenticatedSubject=null,
+}={}) {
   if (env.RCLS_ENABLED !== "true") return {enabled:false,reason:"disabled_by_default"};
   if (!env.DATABASE_URL) return {enabled:false,reason:"database_url_missing"};
   const tenantId = String(env.RCLS_TENANT_ID || "");
@@ -72,18 +74,15 @@ export async function initializeRclsRuntime({env=process.env,trainingProviders={
   const trainingService = {
     submitCuratedExample(input){assertTenant(input.tenantId);return coreTraining.submitCuratedExample(input);},
     reviewExample(input){assertTenant(input.tenantId);return coreTraining.reviewExample(input);},
-    listPendingExamples(input){assertTenant(input.tenantId);return coreTraining.listPendingExamples(input);},
     buildDataset(input){assertTenant(input.tenantId);return coreTraining.buildDataset(input);},
     reviewDataset(input){assertTenant(input.tenantId);return coreTraining.reviewDataset(input);},
     exportApprovedDataset(input){assertTenant(input.tenantId);return coreTraining.exportApprovedDataset(input);},
   };
-  const consentHandler = typeof verifyPrincipal === "function"
-    ? createConsentHttpHandler({
-        consentService,service,trainingService,tenantId,
-        identitySecret:env.RCLS_IDENTITY_HMAC_KEY,
-        policyVersion:env.RCLS_CONSENT_POLICY_VERSION || "rcls-consent-v1",
-        verifyPrincipal,
-      }) : null;
+  const handleUser = createRclsUserHandler({
+    consentService,service,trainingService,tenantId,identitySecret:env.RCLS_IDENTITY_HMAC_KEY,
+    policyVersion:env.RCLS_CONSENT_POLICY_VERSION || "rcls-consent-v1",
+    ...(typeof resolveAuthenticatedSubject === "function" ? {resolveAuthenticatedSubject} : {}),
+  });
   const retentionService = {purgeExpired(){return coreRetention.purgeExpired({tenantId});}};
   const aggregateService = {
     list(input={}){if(input.tenantId) assertTenant(input.tenantId);return coreAggregate.list({...input,tenantId});},
@@ -101,15 +100,6 @@ export async function initializeRclsRuntime({env=process.env,trainingProviders={
     await pool.query("SELECT 1 FROM rcls.training_example_reviews LIMIT 0");
     await pool.query("SELECT 1 FROM rcls.training_runs LIMIT 0");
     await pool.query("SELECT 1 FROM rcls.training_examples LIMIT 0");
-    const schema = await pool.query(
-      `SELECT COUNT(*)::int AS present FROM information_schema.columns
-       WHERE table_schema='rcls' AND (
-         (table_name='learning_observations' AND column_name IN ('consent_record_id','purpose','privacy_status')) OR
-         (table_name='learning_candidates' AND column_name IN ('tenant_id','user_ref_hash')) OR
-         (table_name='knowledge_conflicts' AND column_name IN ('tenant_id','user_ref_hash'))
-       )`,
-    );
-    if (Number(schema.rows?.[0]?.present || 0)!==7) throw new Error("rcls_schema_contract_mismatch");
   } catch (error) {
     await pool.end();
     return {enabled:false,reason:"schema_not_ready",detail:String(error?.message || error).slice(0,160)};
@@ -120,7 +110,7 @@ export async function initializeRclsRuntime({env=process.env,trainingProviders={
       repository,service,trainingService,trainingRunService,releaseService,retentionService,aggregateService,
       tokens,tenantId,allowedOrigins:String(env.RCLS_ADMIN_ORIGINS || "").split(",").map((x)=>x.trim()).filter(Boolean),
     }),
-    service,trainingService,trainingRunService,releaseService,consentService,consentHandler,retentionService,aggregateService,
+    handleUser,service,trainingService,trainingRunService,releaseService,consentService,retentionService,aggregateService,
     async close(){await pool.end();},
   };
 }
