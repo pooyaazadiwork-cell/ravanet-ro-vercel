@@ -34,7 +34,7 @@ function requireRole(role,allowed) {
 }
 
 export function createRclsAdminHandler({
-  repository,service,trainingService,trainingRunService,releaseService,retentionService,tokens,
+  repository,service,trainingService,trainingRunService,releaseService,retentionService,tokens,allowedOrigins = [],
 }) {
   if (!repository || !service || String(tokens?.admin?.token || "").length < 32 || !tokens?.admin?.reviewerRef) {
     throw new Error("rcls_admin_runtime_not_configured");
@@ -43,6 +43,10 @@ export function createRclsAdminHandler({
   return async function handle(req,res) {
     const url = new URL(req.url,"http://localhost");
     if (!url.pathname.startsWith("/api/admin/rcls/")) return false;
+    const origin = String(req.headers.origin || "");
+    if (origin && !new Set(allowedOrigins).has(origin)) {
+      json(res,403,{error:"origin_not_allowed"}); return true;
+    }
     const auth = resolveRole(req.headers.authorization,tokens);
     if (!auth) { json(res,401,{error:"unauthorized"}); return true; }
     const {role,reviewerRef} = auth;
@@ -162,7 +166,9 @@ export function createRclsAdminHandler({
       }
       json(res,404,{error:"rcls_admin_route_not_found"}); return true;
     } catch (error) {
-      const status = error?.code === "RCLS_CONSENT_REQUIRED" ? 409 : 400;
+      const status = error?.code === "RCLS_CONSENT_REQUIRED" ? 409
+        : error?.message === "role_not_authorized_for_action" ? 403
+        : String(error?.message || "").includes("request_body_too_large") ? 413 : 400;
       json(res,status,{error:String(error?.message || "rcls_request_failed")});
       return true;
     }
