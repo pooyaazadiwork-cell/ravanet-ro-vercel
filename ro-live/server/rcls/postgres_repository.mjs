@@ -336,33 +336,38 @@ export function createPostgresRclsRepository(pool) {
     },
 
     async upsertAggregateCandidate(input) {
-      const { rows } = await pool.query(
-        `INSERT INTO rcls.learning_candidates(tenant_id,user_ref_hash,candidate_key,candidate_type,proposed_payload,provenance,status)
-         VALUES ($1,NULL,$2,'aggregate_pattern',$3::jsonb,$4::jsonb,'proposed')
-         ON CONFLICT(candidate_key) DO UPDATE SET
-           proposed_payload=EXCLUDED.proposed_payload,provenance=EXCLUDED.provenance,
-           status=CASE WHEN rcls.learning_candidates.provenance->>'reason'='aggregate_recompute_required' THEN 'proposed' ELSE rcls.learning_candidates.status END
-         RETURNING id,candidate_key,status`,
-        [input.provenance.tenantId,input.candidateKey,JSON.stringify(input.payload),JSON.stringify(input.provenance)],
-      );
-      return rows[0];
+      return tenantTransaction(input.provenance.tenantId, async (db) => {
+        const { rows } = await db.query(
+          `INSERT INTO rcls.learning_candidates(tenant_id,user_ref_hash,candidate_key,candidate_type,proposed_payload,provenance,status)
+           VALUES ($1,NULL,$2,'aggregate_pattern',$3::jsonb,$4::jsonb,'proposed')
+           ON CONFLICT(candidate_key) DO UPDATE SET
+             proposed_payload=EXCLUDED.proposed_payload,provenance=EXCLUDED.provenance,
+             status=CASE WHEN rcls.learning_candidates.provenance->>'reason'='aggregate_recompute_required' THEN 'proposed' ELSE rcls.learning_candidates.status END
+           RETURNING id,candidate_key,status`,
+          [input.provenance.tenantId,input.candidateKey,JSON.stringify(input.payload),JSON.stringify(input.provenance)],
+        );
+        return rows[0];
+      });
     },
 
     async listCandidates({ tenantId,status = "proposed",limit = 50 } = {}) {
-      const { rows } = await pool.query(
-        `SELECT id,candidate_key,candidate_type,proposed_payload,provenance,confidence,status,created_at
-         FROM rcls.learning_candidates
-         WHERE tenant_id=$1 AND ($2='all' OR status=$2)
-         ORDER BY created_at DESC LIMIT $3`,
-        [tenantId,status,Math.max(1,Math.min(Number(limit)||50,100))],
-      );
-      return rows;
+      return tenantTransaction(tenantId, async (db) => {
+        const { rows } = await db.query(
+          `SELECT id,candidate_key,candidate_type,proposed_payload,provenance,confidence,status,created_at
+           FROM rcls.learning_candidates
+           WHERE tenant_id=$1 AND ($2='all' OR status=$2)
+           ORDER BY created_at DESC LIMIT $3`,
+          [tenantId,status,Math.max(1,Math.min(Number(limit)||50,100))],
+        );
+        return rows;
+      });
     },
 
     async decideCandidate(input) {
       const client = await pool.connect();
       try {
         await client.query("BEGIN");
+        await client.query("SELECT set_config('app.tenant_id',$1,true)",[String(input.tenantId)]);
         const { rows } = await client.query(
           "SELECT id,status FROM rcls.learning_candidates WHERE id=$1 AND tenant_id=$2 FOR UPDATE",
           [input.candidateId,input.tenantId],
@@ -389,22 +394,25 @@ export function createPostgresRclsRepository(pool) {
     },
 
     async listAdminQueue({ tenantId,status = "open",limit = 50 } = {}) {
-      const { rows } = await pool.query(
-        `SELECT c.id,c.severity,c.conflict_type,c.confidence,c.claim_candidate,c.claim_reference,c.affected_chunk_ids,c.source_refs,c.rationale,c.status,c.created_at,
-                lc.id AS candidate_id,lc.proposed_payload,lc.provenance
-         FROM rcls.knowledge_conflicts c JOIN rcls.learning_candidates lc ON lc.id=c.candidate_id
-         WHERE c.tenant_id=$1 AND ($2='all' OR c.status=$2)
-         ORDER BY CASE c.severity WHEN 'critical' THEN 0 WHEN 'high' THEN 1 WHEN 'review' THEN 2 ELSE 3 END,c.created_at
-         LIMIT $3`,
-        [tenantId,status,Math.max(1,Math.min(Number(limit)||50,100))],
-      );
-      return rows;
+      return tenantTransaction(tenantId, async (db) => {
+        const { rows } = await db.query(
+          `SELECT c.id,c.severity,c.conflict_type,c.confidence,c.claim_candidate,c.claim_reference,c.affected_chunk_ids,c.source_refs,c.rationale,c.status,c.created_at,
+                  lc.id AS candidate_id,lc.proposed_payload,lc.provenance
+           FROM rcls.knowledge_conflicts c JOIN rcls.learning_candidates lc ON lc.id=c.candidate_id
+           WHERE c.tenant_id=$1 AND ($2='all' OR c.status=$2)
+           ORDER BY CASE c.severity WHEN 'critical' THEN 0 WHEN 'high' THEN 1 WHEN 'review' THEN 2 ELSE 3 END,c.created_at
+           LIMIT $3`,
+          [tenantId,status,Math.max(1,Math.min(Number(limit)||50,100))],
+        );
+        return rows;
+      });
     },
 
     async decideConflict(input) {
       const client = await pool.connect();
       try {
         await client.query("BEGIN");
+        await client.query("SELECT set_config('app.tenant_id',$1,true)",[String(input.tenantId)]);
         const { rows } = await client.query(
           "SELECT c.id,c.candidate_id,c.status FROM rcls.knowledge_conflicts c JOIN rcls.learning_candidates lc ON lc.id=c.candidate_id WHERE c.id=$1 AND c.tenant_id=$2 FOR UPDATE OF c",
           [input.conflictId,input.tenantId],
