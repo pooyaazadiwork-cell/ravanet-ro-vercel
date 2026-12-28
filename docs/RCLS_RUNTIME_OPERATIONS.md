@@ -18,7 +18,7 @@ Enable RCLS only after schema and secrets are configured:
 - `RCLS_ADMIN_TOKEN`: at least 32 random characters, paired with `RCLS_ADMIN_REF` (server-assigned reviewer identity).
 - `RCLS_CLINICAL_REVIEW_TOKEN` and `RCLS_CLINICAL_REVIEWER_REF`: separate credential and server-bound identity for clinical reviewers.
 - `RCLS_PRIVACY_REVIEW_TOKEN` and `RCLS_PRIVACY_REVIEWER_REF`: separate credential and server-bound identity for privacy reviewers.
-- `RCLS_MODEL_OWNER_TOKEN` and `RCLS_MODEL_OWNER_REF`: separate credential and server-bound identity for model owners.
+- `RCLS_MODEL_OWNER_TOKEN` and `RCLS_MODEL_OWNER_REF`: separate credential and server-bound identity for model owners.\n- `RCLS_ADMIN_ORIGINS`: optional comma-separated exact browser origins allowed to call the admin API; requests without an Origin header are intended for trusted server-to-server use.
 - `RCLS_DATASET_ENCRYPTION_KEY`: base64-encoded random 32-byte key. Required to encrypt curated examples and build an eligible encrypted fine-tuning dataset. Keep it separate from the identity HMAC key; rotation requires re-encryption.
 - `RCLS_PG_SSL=true` only when the Liara PostgreSQL endpoint requires TLS and its certificate chain is trusted.
 
