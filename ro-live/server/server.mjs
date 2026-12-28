@@ -153,6 +153,7 @@ const server = http.createServer(async (req, res) => {
         enabled:Boolean(rclsRuntime.enabled),reason:rclsRuntime.reason || null,
         analysisMode:rclsRuntime.analysisMode || "disabled",
         userApiReady:Boolean(rclsRuntime.consentHandler),
+        consentBridgeError:rclsRuntime.consentBridgeError || null,
         trainingEncryptionReady:Boolean(rclsRuntime.trainingEncryptionReady),
         fineTuningProviderReady:Boolean(rclsRuntime.trainingRunService),
       },
