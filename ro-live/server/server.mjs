@@ -23,6 +23,7 @@ const API_KEY = process.env.RO_LLM_API_KEY || process.env.OPENAI_API_KEY || "";
 const BASE_URL = (process.env.RO_LLM_BASE_URL || "https://api.openai.com/v1").replace(/\/$/, "");
 const MODEL = process.env.RO_LLM_MODEL || "gpt-4o-mini";
 const SYSTEM = fs.readFileSync(path.join(__dirname, "system_prompt_v5.txt"), "utf8");
+const rclsRuntime = await initializeRclsRuntime();
 
 const hits = new Map();
 function rateLimit(ip) {
@@ -136,7 +137,7 @@ async function callLLM(messages) {
 
 const server = http.createServer(async (req, res) => {
   res.setHeader("Access-Control-Allow-Origin", "*");
-  res.setHeader("Access-Control-Allow-Headers", "Content-Type");
+  res.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization");
   res.setHeader("Access-Control-Allow-Methods", "GET,POST,OPTIONS");
   if (req.method === "OPTIONS") {
     res.writeHead(204);
@@ -147,8 +148,17 @@ const server = http.createServer(async (req, res) => {
     res.writeHead(200, { "Content-Type": "application/json" });
     return res.end(JSON.stringify({
       ok: true, phase: "product-ops", llm: Boolean(API_KEY), model: API_KEY ? MODEL : null,
-      streaming: true, safetyLib: true, personModel: true, empathySkills: true, rag: ragStats(),
+      streaming: true, safetyLib: true, personModel: true, empathySkills: true, rag: ragStats(), rcls: { enabled: Boolean(rclsRuntime.enabled), reason: rclsRuntime.reason || null },
     }));
+  }
+
+  if (req.url.startsWith("/api/admin/rcls/")) {
+    if (!rclsRuntime.enabled) {
+      res.writeHead(503, { "Content-Type": "application/json", "Cache-Control": "no-store" });
+      return res.end(JSON.stringify({ error: "rcls_unavailable", reason: rclsRuntime.reason || "not_configured" }));
+    }
+    const handled = await rclsRuntime.handle(req, res);
+    if (handled) return;
   }
 
   if (req.method === "GET" && req.url.startsWith("/api/person")) {
