@@ -24,6 +24,7 @@ import { createTrainingRunService } from "./training_run_service.mjs";
 import { createRclsAdminHandler } from "./admin_http.mjs";
 import { createConsentHttpHandler } from "./consent_http.mjs";
 import { createAggregateService } from "./aggregate_service.mjs";
+import { createRclsUserHandler } from "./user_http.mjs";
 
 const KEY = Buffer.alloc(32,7).toString("base64");
 const TENANT = "10000000-0000-4000-8000-000000000001";
@@ -292,6 +293,46 @@ test("cross-user aggregation enforces privacy thresholds and stores no user iden
   assert.equal(stored.payload.distinctUsers,7);
   assert.equal(JSON.stringify(stored).includes("userRefHash"),false);
   assert.equal(JSON.stringify(stored).includes("rawText"),false);
+});
+test("user consent route uses only a verified subject and fixed policy version", async () => {
+  let recorded = null;
+  const handler = createRclsUserHandler({
+    tenantId:TENANT,policyVersion:"policy-v7",
+    resolveAuthenticatedSubject:async()=>({tenantId:TENANT,subjectId:"verified-user"}),
+    consentService:{
+      record:async(input)=>{recorded=input;return {id:"consent-7"};},
+      status:async(input)=>[{purpose:"quality_analysis",granted:true,subject:input.authenticatedSubjectId}],
+    },
+    service:{captureForSubject:async()=>({accepted:true})},
+    trainingService:{submitCuratedExample:async()=>({accepted:false})},
+  });
+  const body = JSON.stringify({purpose:"quality_analysis",granted:true,policyVersion:"spoofed",subjectId:"attacker"});
+  const req = {
+    method:"POST",url:"/api/rcls/consent",headers:{},
+    async *[Symbol.asyncIterator](){yield Buffer.from(body);},
+  };
+  const res = {
+    status:0,payload:null,
+    writeHead(status){this.status=status;},
+    end(value){this.payload=JSON.parse(value);},
+  };
+  await handler(req,res);
+  assert.equal(res.status,201);
+  assert.equal(recorded.authenticatedSubjectId,"verified-user");
+  assert.equal(recorded.policyVersion,"policy-v7");
+  assert.notEqual(recorded.authenticatedSubjectId,"attacker");
+});
+test("user consent and capture routes fail closed without an authenticated principal", async () => {
+  const handler = createRclsUserHandler({
+    tenantId:TENANT,consentService:{record:async()=>({}),status:async()=>[]},
+    service:{captureForSubject:async()=>({accepted:true})},trainingService:{},
+    resolveAuthenticatedSubject:async()=>null,
+  });
+  const req = {method:"GET",url:"/api/rcls/consent",headers:{}};
+  const res = {status:0,payload:null,writeHead(status){this.status=status;},end(value){this.payload=JSON.parse(value);}};
+  await handler(req,res);
+  assert.equal(res.status,401);
+  assert.equal(res.payload.error,"authenticated_subject_required");
 });
 test("RCLS capture requires consent and never stores a crisis event", async () => {
   let inserted = 0;
