@@ -77,6 +77,7 @@ CREATE TABLE IF NOT EXISTS rcls.knowledge_conflicts (
   candidate_id UUID NOT NULL REFERENCES rcls.learning_candidates(id),
   release_id UUID NOT NULL REFERENCES rcls.knowledge_releases(id),
   severity TEXT NOT NULL CHECK (severity IN ('info','review','high','critical')),
+  confidence NUMERIC(5,4),
   conflict_type TEXT NOT NULL CHECK (conflict_type IN ('possible_conflict','direct_conflict','outdated_source','scope_mismatch','insufficient_evidence')),
   claim_candidate TEXT NOT NULL,
   claim_reference TEXT NOT NULL,
