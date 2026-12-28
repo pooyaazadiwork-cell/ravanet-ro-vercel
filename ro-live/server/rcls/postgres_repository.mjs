@@ -208,6 +208,42 @@ export function createPostgresRclsRepository(pool) {
       return rows[0];
     },
 
+    async listCandidates({ status = "proposed",limit = 50 } = {}) {
+      const { rows } = await pool.query(
+        `SELECT id,candidate_key,candidate_type,proposed_payload,provenance,confidence,status,created_at
+         FROM rcls.learning_candidates WHERE ($1='all' OR status=$1)
+         ORDER BY created_at DESC LIMIT $2`,
+        [status,Math.max(1,Math.min(Number(limit)||50,100))],
+      );
+      return rows;
+    },
+
+    async decideCandidate(input) {
+      const client = await pool.connect();
+      try {
+        await client.query("BEGIN");
+        const { rows } = await client.query("SELECT id,status FROM rcls.learning_candidates WHERE id=$1 FOR UPDATE",[input.candidateId]);
+        if (!rows[0] || !["proposed","triage","review"].includes(rows[0].status)) throw new Error("candidate_not_reviewable");
+        const { rows: decisions } = await client.query(
+          `INSERT INTO rcls.review_decisions(candidate_id,reviewer_ref,reviewer_role,decision,rationale,evidence_refs)
+           VALUES ($1,$2,$3,$4,$5,$6::jsonb) RETURNING id`,
+          [input.candidateId,input.reviewerRef,input.reviewerRole,input.decision,input.rationale,JSON.stringify(input.evidenceRefs || [])],
+        );
+        const status = input.decision === "approve" ? "approved"
+          : input.decision === "reject" ? "rejected" : "review";
+        await client.query("UPDATE rcls.learning_candidates SET status=$2 WHERE id=$1",[input.candidateId,status]);
+        await client.query(
+          "INSERT INTO rcls.audit_events(actor_ref,action,object_type,object_id,metadata) VALUES ($1,'learning_candidate_reviewed','learning_candidate',$2,$3::jsonb)",
+          [input.reviewerRef,input.candidateId,JSON.stringify({ role:input.reviewerRole,decision:input.decision })],
+        );
+        await client.query("COMMIT");
+        return { decisionId:decisions[0].id,candidateId:input.candidateId,status };
+      } catch (error) {
+        await client.query("ROLLBACK").catch(() => {});
+        throw error;
+      } finally { client.release(); }
+    },
+
     async listAdminQueue({ status = "open", limit = 50 } = {}) {
       const { rows } = await pool.query(
         `SELECT c.id,c.severity,c.conflict_type,c.claim_candidate,c.claim_reference,c.affected_chunk_ids,c.rationale,c.status,c.created_at,
