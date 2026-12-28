@@ -137,6 +137,46 @@ export function createPostgresRclsRepository(pool) {
       });
     },
 
+    async purgeExpired(tenantId) {
+      return tenantTransaction(tenantId, async (db) => {
+        const { rows: observations } = await db.query(
+          `UPDATE rcls.learning_observations SET privacy_status='blocked',analysis_status='rejected',minimized_payload='{}'::jsonb
+           WHERE tenant_id=$1 AND expires_at <= now() AND privacy_status <> 'blocked' RETURNING id`,
+          [tenantId],
+        );
+        const { rows: expiredExamples } = await db.query(
+          "SELECT DISTINCT user_ref_hash FROM rcls.training_examples WHERE tenant_id=$1 AND expires_at <= now() AND input_text <> '[REVOKED]'",
+          [tenantId],
+        );
+        let revokedDatasets = [];
+        for (const row of expiredExamples) {
+          await db.query(
+            "UPDATE rcls.training_examples SET review_status='rejected',input_text='[REVOKED]',output_text='[REVOKED]' WHERE tenant_id=$1 AND user_ref_hash=$2",
+            [tenantId,row.user_ref_hash],
+          );
+          const { rows } = await db.query(
+            `UPDATE rcls.training_datasets SET status='revoked',encrypted_content=NULL,encryption_iv=NULL,encryption_tag=NULL
+             WHERE status IN ('draft','privacy_review','clinical_review','approved','exported')
+             AND manifest->'lineage' @> jsonb_build_array(jsonb_build_object('userRefHash',$1)) RETURNING id`,
+            [row.user_ref_hash],
+          );
+          revokedDatasets.push(...rows);
+        }
+        if (revokedDatasets.length) {
+          await db.query(
+            `UPDATE rcls.model_releases SET status='rolled_back'
+             WHERE training_run_id IN (SELECT tr.id FROM rcls.training_runs tr JOIN rcls.training_datasets d ON d.id=tr.dataset_id WHERE d.status='revoked')
+             AND status IN ('candidate','canary','active')`,
+          );
+        }
+        await db.query(
+          "INSERT INTO rcls.audit_events(actor_ref,action,object_type,object_id,metadata) VALUES ('system','retention_purge','tenant',$1,$2::jsonb)",
+          [tenantId,JSON.stringify({ observationsRedacted:observations.length,expiredUsers:expiredExamples.length,datasetsRevoked:revokedDatasets.length })],
+        );
+        return { observationsRedacted:observations.length,expiredUsers:expiredExamples.length,datasetsRevoked:revokedDatasets.length };
+      });
+    },
+
     async upsertCandidate(input) {
       const { rows } = await pool.query(
         `INSERT INTO rcls.learning_candidates (candidate_key,candidate_type,proposed_payload,provenance,confidence)
