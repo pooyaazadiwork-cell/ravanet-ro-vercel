@@ -6,7 +6,7 @@ import { createConsentService } from "./consent_service.mjs";
 import { createRetentionService } from "./retention_service.mjs";
 import { createRclsAdminHandler } from "./admin_http.mjs";
 import { createOpenAICompatibleRclsAnalyzer } from "./analysis_adapter.mjs";
-import { getKnowledgeChunks, retrieveHybrid } from "../rag/retrieve.mjs";
+import { getKnowledgeChunks, getKnowledgeSources, retrieveHybrid } from "../rag/retrieve.mjs";
 
 export async function initializeRclsRuntime({ env = process.env } = {}) {
   if (env.RCLS_ENABLED !== "true") return { enabled:false,reason:"disabled_by_default" };
@@ -41,7 +41,7 @@ export async function initializeRclsRuntime({ env = process.env } = {}) {
     analyze:analyzer,retrieveKnowledge:(text)=>retrieveHybrid(text,5),
   });
   const trainingService = createTrainingService(repository,{ encryptionKey:env.RCLS_DATASET_ENCRYPTION_KEY });
-  const releaseService = createKnowledgeReleaseService(repository);
+  const releaseService = createKnowledgeReleaseService(repository,{ getKnownSourceIds:()=>getKnowledgeSources().map((source)=>source.id) });
   const consentService = createConsentService(repository,{ identitySecret:env.RCLS_IDENTITY_HMAC_KEY });
   const retentionService = createRetentionService(repository);
   try {
