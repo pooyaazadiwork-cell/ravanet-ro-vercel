@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { minimizeText } from "./privacy.mjs";
 
 const VERSION = /^rcls-knowledge-v[0-9]+\.[0-9]+\.[0-9]+$/;
 export function canonicalJson(value) {
@@ -28,7 +29,7 @@ export function buildKnowledgeRelease({ version,parentVersion = null,entries,rev
   const manifest = {
     schemaVersion:1,version,parentVersion,entries:cleanEntries,
     reviewer:{ref:String(reviewer.ref || ""),role:reviewer.role},
-    rationale:String(rationale).slice(0,2000),createdAt:new Date().toISOString(),
+    rationale:minimizeText(rationale,2000),createdAt:new Date().toISOString(),
   };
   if (!manifest.reviewer.ref) throw new TypeError("reviewer_reference_required");
   return { manifest,sha256:createHash("sha256").update(canonicalJson(manifest)).digest("hex") };
