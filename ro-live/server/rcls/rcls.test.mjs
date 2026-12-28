@@ -310,7 +310,7 @@ test("review approval requires an authorized clinical or admin reviewer", () => 
   assert.throws(()=>validateReviewDecision({
     conflictId:"c1",reviewerRef:"privacy-1",reviewerRole:"privacy_reviewer",decision:"approve",
     rationale:"Evidence has been reviewed carefully.",
-  }),/clinical_or_admin_review_required/);
+  }),/clinical_reviewer_required_for_approval/);
 });
 test("approved RAG overlays require active status and matching canonical hash", () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(),"rcls-overlay-"));
