@@ -413,10 +413,15 @@ test("RCLS migration and repository schema contracts stay aligned", () => {
   assert.match(sql,/privacy_status TEXT NOT NULL DEFAULT 'passed'/);
   assert.match(sql,/CREATE TABLE IF NOT EXISTS rcls\.learning_candidates \([\s\S]*?tenant_id UUID NOT NULL,[\s\S]*?user_ref_hash TEXT/);
   assert.match(sql,/CREATE TABLE IF NOT EXISTS rcls\.knowledge_conflicts \([\s\S]*?tenant_id UUID NOT NULL,[\s\S]*?user_ref_hash TEXT/);
-  assert.match(sql,/ARRAY\['consent_records','learning_observations','learning_candidates','knowledge_conflicts','training_examples','training_datasets'\]/);
+  assert.match(sql,/ARRAY\['consent_records','auth_nonces','learning_observations','learning_candidates','knowledge_conflicts','training_examples','training_datasets'\]/);
   assert.match(sql,/CREATE POLICY candidates_tenant_isolation/);
   assert.match(sql,/CREATE POLICY conflicts_tenant_isolation/);
   assert.match(sql,/CREATE POLICY training_datasets_tenant_isolation/);
+  assert.match(sql,/CREATE TABLE IF NOT EXISTS rcls\.auth_nonces/);
+  assert.match(sql,/CREATE POLICY auth_nonces_tenant_isolation/);
+  const runtime = fs.readFileSync(new URL("./runtime.mjs",import.meta.url),"utf8");
+  assert.match(runtime,/rcls_schema_contract_mismatch/);
+  assert.match(runtime,/present\s*\|\|\s*0\)\s*!==\s*10/);
   assert.match(sql,/CREATE TABLE IF NOT EXISTS rcls\.training_datasets \([\s\S]*?tenant_id UUID NOT NULL/);
   assert.match(repository,/consent_record_id,purpose,observation_type,minimized_payload,source_event_hash,privacy_status,created_at/);
   assert.match(repository,/INSERT INTO rcls\.learning_candidates \(tenant_id,user_ref_hash,candidate_key/);
