@@ -119,8 +119,9 @@ export function createPostgresRclsRepository(pool) {
                ORDER BY recorded_at DESC LIMIT 1
              ) latest WHERE granted=true AND revoked_at IS NULL
            )
-           INSERT INTO rcls.learning_observations (tenant_id,user_ref_hash,purpose,minimized_payload,source_event_hash,created_at)
-           SELECT $1,$2,$3,$4::jsonb,$5,$6 FROM active_consent
+           INSERT INTO rcls.learning_observations
+             (tenant_id,user_ref_hash,consent_record_id,purpose,observation_type,minimized_payload,source_event_hash,privacy_status,created_at)
+           SELECT $1,$2,active_consent.id,$3,'conversation',$4::jsonb,$5,'passed',$6 FROM active_consent
            RETURNING id,analysis_status`,
           [input.tenantId,input.userRefHash,input.purpose,JSON.stringify(input.payload),input.sourceEventHash,input.createdAt],
         );
@@ -268,8 +269,8 @@ export function createPostgresRclsRepository(pool) {
                ORDER BY recorded_at DESC LIMIT 1
              ) latest WHERE granted=true AND revoked_at IS NULL
            )
-           INSERT INTO rcls.learning_candidates (candidate_key,candidate_type,proposed_payload,provenance,confidence)
-           SELECT $1,$2,$3::jsonb,$4::jsonb,$5 FROM active_consent
+           INSERT INTO rcls.learning_candidates (tenant_id,user_ref_hash,candidate_key,candidate_type,proposed_payload,provenance,confidence)
+           SELECT $6,$7,$1,$2,$3::jsonb,$4::jsonb,$5 FROM active_consent
            ON CONFLICT (candidate_key) DO UPDATE SET candidate_key=EXCLUDED.candidate_key
            RETURNING id,candidate_key,status`,
           [input.candidateKey,input.candidateType,JSON.stringify(input.payload),JSON.stringify(input.provenance),input.payload?.weight ?? input.payload?.confidence ?? null,input.tenantId,input.userRefHash],
@@ -300,8 +301,8 @@ export function createPostgresRclsRepository(pool) {
              ) latest WHERE granted=true AND revoked_at IS NULL
            )
            INSERT INTO rcls.knowledge_conflicts
-             (candidate_id,release_id,severity,confidence,conflict_type,claim_candidate,claim_reference,affected_chunk_ids,source_refs,rationale)
-           SELECT $3,$4,$5,$6,$7,$8,$9,$10,$11::jsonb,$12
+             (tenant_id,user_ref_hash,candidate_id,release_id,severity,confidence,conflict_type,claim_candidate,claim_reference,affected_chunk_ids,source_refs,rationale)
+           SELECT $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11::jsonb,$12
            FROM active_consent
            JOIN rcls.learning_candidates lc ON lc.id=$3 AND lc.status <> 'rejected'
            RETURNING id,status,severity`,
@@ -336,13 +337,13 @@ export function createPostgresRclsRepository(pool) {
 
     async upsertAggregateCandidate(input) {
       const { rows } = await pool.query(
-        `INSERT INTO rcls.learning_candidates(candidate_key,candidate_type,proposed_payload,provenance,status)
-         VALUES ($1,'aggregate_pattern',$2::jsonb,$3::jsonb,'proposed')
+        `INSERT INTO rcls.learning_candidates(tenant_id,user_ref_hash,candidate_key,candidate_type,proposed_payload,provenance,status)
+         VALUES ($1,NULL,$2,'aggregate_pattern',$3::jsonb,$4::jsonb,'proposed')
          ON CONFLICT(candidate_key) DO UPDATE SET
            proposed_payload=EXCLUDED.proposed_payload,provenance=EXCLUDED.provenance,
            status=CASE WHEN rcls.learning_candidates.provenance->>'reason'='aggregate_recompute_required' THEN 'proposed' ELSE rcls.learning_candidates.status END
          RETURNING id,candidate_key,status`,
-        [input.candidateKey,JSON.stringify(input.payload),JSON.stringify(input.provenance)],
+        [input.provenance.tenantId,input.candidateKey,JSON.stringify(input.payload),JSON.stringify(input.provenance)],
       );
       return rows[0];
     },
@@ -351,7 +352,7 @@ export function createPostgresRclsRepository(pool) {
       const { rows } = await pool.query(
         `SELECT id,candidate_key,candidate_type,proposed_payload,provenance,confidence,status,created_at
          FROM rcls.learning_candidates
-         WHERE provenance->>'tenantId'=$1 AND ($2='all' OR status=$2)
+         WHERE tenant_id=$1 AND ($2='all' OR status=$2)
          ORDER BY created_at DESC LIMIT $3`,
         [tenantId,status,Math.max(1,Math.min(Number(limit)||50,100))],
       );
@@ -363,7 +364,7 @@ export function createPostgresRclsRepository(pool) {
       try {
         await client.query("BEGIN");
         const { rows } = await client.query(
-          "SELECT id,status FROM rcls.learning_candidates WHERE id=$1 AND provenance->>'tenantId'=$2 FOR UPDATE",
+          "SELECT id,status FROM rcls.learning_candidates WHERE id=$1 AND tenant_id=$2 FOR UPDATE",
           [input.candidateId,input.tenantId],
         );
         if (!rows[0] || !["proposed","triage","review"].includes(rows[0].status)) throw new Error("candidate_not_reviewable");
@@ -392,7 +393,7 @@ export function createPostgresRclsRepository(pool) {
         `SELECT c.id,c.severity,c.conflict_type,c.confidence,c.claim_candidate,c.claim_reference,c.affected_chunk_ids,c.source_refs,c.rationale,c.status,c.created_at,
                 lc.id AS candidate_id,lc.proposed_payload,lc.provenance
          FROM rcls.knowledge_conflicts c JOIN rcls.learning_candidates lc ON lc.id=c.candidate_id
-         WHERE lc.provenance->>'tenantId'=$1 AND ($2='all' OR c.status=$2)
+         WHERE c.tenant_id=$1 AND ($2='all' OR c.status=$2)
          ORDER BY CASE c.severity WHEN 'critical' THEN 0 WHEN 'high' THEN 1 WHEN 'review' THEN 2 ELSE 3 END,c.created_at
          LIMIT $3`,
         [tenantId,status,Math.max(1,Math.min(Number(limit)||50,100))],
@@ -405,7 +406,7 @@ export function createPostgresRclsRepository(pool) {
       try {
         await client.query("BEGIN");
         const { rows } = await client.query(
-          "SELECT c.id,c.candidate_id,c.status FROM rcls.knowledge_conflicts c JOIN rcls.learning_candidates lc ON lc.id=c.candidate_id WHERE c.id=$1 AND lc.provenance->>'tenantId'=$2 FOR UPDATE OF c",
+          "SELECT c.id,c.candidate_id,c.status FROM rcls.knowledge_conflicts c JOIN rcls.learning_candidates lc ON lc.id=c.candidate_id WHERE c.id=$1 AND c.tenant_id=$2 FOR UPDATE OF c",
           [input.conflictId,input.tenantId],
         );
         if (!rows[0]) throw new Error("conflict_not_found");
