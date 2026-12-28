@@ -49,6 +49,46 @@
     {
       "query": "کمک حرفه ای درمانگر ارجاع عملکرد",
       "expected": "evidence_help_seeking"
+    },
+    {
+      "query": "صورت بندی موردی محرک چرخه نگهدارنده فرضیه",
+      "expected": "advanced_case_formulation"
+    },
+    {
+      "query": "اتحاد درمانی هدف مشترک همکاری و بازخورد",
+      "expected": "advanced_alliance_goals"
+    },
+    {
+      "query": "اضطراب فراگیر عدم قطعیت نگرانی",
+      "expected": "advanced_gad_uncertainty"
+    },
+    {
+      "query": "خلق پایین افسردگی مدت عملکرد و لذت",
+      "expected": "advanced_depression_dimensions"
+    },
+    {
+      "query": "وسواس اطمینان خواهی و ERP",
+      "expected": "advanced_ocd_reassurance"
+    },
+    {
+      "query": "گفتگوی حساس به تروما اختیار امنیت بازآسیب زایی",
+      "expected": "advanced_trauma_informed"
+    },
+    {
+      "query": "خودآسیبی و طرح ایمنی مشارکتی",
+      "expected": "advanced_safety_plan_components"
+    },
+    {
+      "query": "مصاحبه انگیزشی دوگانگی مصرف مواد",
+      "expected": "advanced_substance_use_motivational"
+    },
+    {
+      "query": "گسست رابطه و ترمیم گفتگو",
+      "expected": "advanced_rupture_repair"
+    },
+    {
+      "query": "بی خوابی مزمن CBT-I محدودسازی خواب",
+      "expected": "advanced_sleep_cbti_boundary"
     }
   ]
 }
