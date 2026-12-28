@@ -44,6 +44,16 @@ export function createPostgresRclsRepository(pool) {
       });
     },
 
+    async recordAuditEvent({actorRef="system",action,objectType,objectId=null,metadata={}}) {
+      if(!action || !objectType) throw new TypeError("audit_action_and_object_type_required");
+      const { rows } = await pool.query(
+        `INSERT INTO rcls.audit_events(actor_ref,action,object_type,object_id,metadata)
+         VALUES ($1,$2,$3,$4,$5::jsonb) RETURNING id,created_at`,
+        [actorRef,action,objectType,objectId,JSON.stringify(metadata || {})],
+      );
+      return rows[0];
+    },
+
     async recordConsent(input) {
       return tenantTransaction(input.tenantId, async (db) => {
         const { rows } = await db.query(
