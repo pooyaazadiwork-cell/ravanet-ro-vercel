@@ -79,6 +79,7 @@ export function createConsentHttpHandler({
       respond(res,405,{error:"method_not_allowed"}); return true;
     } catch(error) {
       const status=error?.code==="RCLS_CONSENT_REQUIRED"?409
+        :error?.code==="RCLS_ENCRYPTION_KEY_MISSING"?503
         :String(error?.message || "").includes("request_body_too_large")?413:400;
       respond(res,status,{error:String(error?.message || "rcls_request_failed").slice(0,160)});
       return true;
