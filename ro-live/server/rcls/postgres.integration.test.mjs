@@ -71,6 +71,23 @@ test("RCLS migration, tenant RLS, consent, conflict queue and training flow work
       rationale:"Integration test rejection after review.",evidenceRefs:[],
     });
     assert.equal(decision.status,"resolved_reject");
+    await repository.recordConsent({
+      tenantId:TENANT,userRefHash:"subject-hash-1",purpose:"quality_analysis",
+      granted:false,policyVersion:"test-policy-v1",
+    });
+    const redactedQueue=await repository.listAdminQueue({tenantId:TENANT,status:"all"});
+    assert.equal(redactedQueue[0].claim_candidate,"[REDACTED]");
+    const observationState=await appPool.connect();
+    try {
+      await observationState.query("BEGIN");
+      await observationState.query("SELECT set_config('app.tenant_id',$1,true)",[TENANT]);
+      const storedObservation=await observationState.query(
+        "SELECT privacy_status,minimized_payload FROM rcls.learning_observations WHERE id=$1",[observation.id],
+      );
+      assert.equal(storedObservation.rows[0].privacy_status,"blocked");
+      assert.deepEqual(storedObservation.rows[0].minimized_payload,{});
+      await observationState.query("ROLLBACK");
+    } finally { observationState.release(); }
 
     const trainingService=createTrainingService(repository,{encryptionKey:ENCRYPTION_KEY});
     await repository.recordConsent({
