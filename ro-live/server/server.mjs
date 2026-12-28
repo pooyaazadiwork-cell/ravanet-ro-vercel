@@ -154,6 +154,10 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (req.url.startsWith("/api/admin/rcls/")) {
+    if (!rateLimit(req.socket.remoteAddress || "unknown")) {
+      res.writeHead(429, { "Content-Type":"application/json", "Cache-Control":"no-store" });
+      return res.end(JSON.stringify({ error:"rate_limited" }));
+    }
     if (!rclsRuntime.enabled) {
       res.writeHead(503, { "Content-Type": "application/json", "Cache-Control": "no-store" });
       return res.end(JSON.stringify({ error: "rcls_unavailable", reason: rclsRuntime.reason || "not_configured" }));
@@ -163,6 +167,10 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (req.url.startsWith("/api/rcls/")) {
+    if (!rateLimit(req.socket.remoteAddress || "unknown")) {
+      res.writeHead(429, { "Content-Type":"application/json", "Cache-Control":"no-store" });
+      return res.end(JSON.stringify({ error:"rate_limited" }));
+    }
     if (!rclsRuntime.enabled) {
       res.writeHead(503, { "Content-Type": "application/json", "Cache-Control": "no-store" });
       return res.end(JSON.stringify({ error: "rcls_unavailable", reason: rclsRuntime.reason || "not_configured" }));
