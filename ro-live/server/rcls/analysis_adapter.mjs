@@ -1,4 +1,4 @@
-import { inspectPrivacy } from "./privacy.mjs";
+import { inspectPrivacy,minimizeText } from "./privacy.mjs";
 
 const SIGNAL_TYPES = new Set(["user_correction","explicit_feedback","retrieval_gap","intent_signal","behavior_pattern"]);
 function safeString(value,max) {
@@ -10,7 +10,7 @@ function normalizeAnalysis(payload) {
   return {
     signals:signals.filter((x) => SIGNAL_TYPES.has(x?.type) && safeString(x.label,120).length >= 3)
       .slice(0,8).map((x) => ({
-        type:x.type,label:safeString(x.label,120),
+        type:x.type,label:minimizeText(safeString(x.label,120),120),
         weight:Math.max(0,Math.min(1,Number(x.confidence) || 0.5)),
         evidence_hash:safeString(x.evidence_hash,64),
         provenance:{ extractor:"rcls_model_analysis",evidence:"minimized_event_and_rag" },
@@ -18,8 +18,8 @@ function normalizeAnalysis(payload) {
       })),
     claims:claims.filter((x) => safeString(x?.claim,600).length >= 12)
       .slice(0,5).map((x) => {
-        const claim = safeString(x.claim,600);
-        if (!inspectPrivacy(claim).allowed) return null;
+        const claim = minimizeText(safeString(x.claim,600),600);
+        if (!inspectPrivacy(claim).allowed || claim.length < 12) return null;
         return {
           claim,confidence:Math.max(0,Math.min(1,Number(x.confidence)||0.3)),
           source_refs:Array.isArray(x.source_refs) ? x.source_refs.map((v)=>safeString(v,300)).filter(Boolean).slice(0,8) : [],
