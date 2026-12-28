@@ -336,18 +336,31 @@ export function createPostgresRclsRepository(pool) {
     },
 
     async upsertAggregateCandidate(input) {
-      return tenantTransaction(input.provenance.tenantId, async (db) => {
+      const tenantId=input.provenance.tenantId;
+      return tenantTransaction(tenantId,async (db) => {
+        const { rows: counts } = await db.query(
+          `SELECT COUNT(*)::int AS observations,COUNT(DISTINCT o.user_ref_hash)::int AS distinct_users
+           FROM rcls.learning_candidates lc
+           JOIN rcls.learning_observations o ON lc.provenance->>'observationId'=o.id::text
+           WHERE o.tenant_id=$1 AND lc.candidate_type=$2 AND lc.proposed_payload->>'label'=$3
+             AND o.created_at>=now()-make_interval(days=>$4)
+             AND o.privacy_status='passed' AND o.analysis_status='processed'
+             AND lc.status IN ('proposed','review','approved')`,
+          [tenantId,input.payload.signalType,input.payload.label,input.payload.windowDays],
+        );
+        if (Number(counts[0]?.distinct_users || 0)<Number(input.payload.minimumUsers || 5)) return null;
         const { rows } = await db.query(
-          `INSERT INTO rcls.learning_candidates(tenant_id,user_ref_hash,candidate_key,candidate_type,proposed_payload,provenance,status)
+          `INSERT INTO rcls.learning_candidates AS existing
+             (tenant_id,user_ref_hash,candidate_key,candidate_type,proposed_payload,provenance,status)
            VALUES ($1,NULL,$2,'aggregate_pattern',$3::jsonb,$4::jsonb,'proposed')
            ON CONFLICT(candidate_key) DO UPDATE SET
              proposed_payload=EXCLUDED.proposed_payload,provenance=EXCLUDED.provenance,
              status=CASE WHEN existing.provenance->>'reason'='aggregate_recompute_required' THEN 'proposed' ELSE existing.status END
            RETURNING id,candidate_key,status`,
-          [input.provenance.tenantId,input.candidateKey,JSON.stringify(input.payload),JSON.stringify(input.provenance)],
+          [tenantId,input.candidateKey,JSON.stringify(input.payload),JSON.stringify(input.provenance)],
         );
         return rows[0];
-      });
+      },"_aggregate_");
     },
 
     async listCandidates({ tenantId,status = "proposed",limit = 50 } = {}) {
