@@ -215,6 +215,16 @@ test("training service encrypts example records and only exports approved encryp
   assert.match(exported.content,/\n/);
   assert.equal(exported.contentSha256,saved.content_sha256);
 });
+test("fine-tuning adapter rejects evaluation-sized datasets below the stronger training threshold", async () => {
+  const adapter = createFineTuningAdapter({createJob:async()=>({id:"must-not-run"})});
+  await assert.rejects(()=>adapter.submit({
+    dataset:{status:"approved",content:"{}",manifest:{
+      eligibleForTraining:true,fineTuningReady:false,counts:{total:120,uniqueUsers:40},
+      minimumExamples:100,minimumUniqueUsers:20,
+    }},
+    approval:{privacy:true,clinical:true,modelOwner:true},baseModel:"base-model",
+  }),/fine_tuning_dataset_threshold_not_met/);
+});
 test("fine-tuning run lifecycle requires an approved dataset and records provider state", async () => {
   let run = {id:"run-1",status:"planned",artifact_ref:null};
   const repository = {
