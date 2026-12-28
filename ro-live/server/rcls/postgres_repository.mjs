@@ -121,8 +121,8 @@ export function createPostgresRclsRepository(pool) {
     async getActiveReleaseId() {
       const { rows } = await pool.query(
         `SELECT r.id FROM rcls.knowledge_releases r
-         JOIN LATERAL (SELECT status FROM rcls.knowledge_release_events e WHERE e.release_id=r.id ORDER BY created_at DESC LIMIT 1) state ON true
-         WHERE state.status='active' ORDER BY r.created_at DESC LIMIT 1`,
+         JOIN LATERAL (SELECT status,created_at FROM rcls.knowledge_release_events e WHERE e.release_id=r.id ORDER BY created_at DESC LIMIT 1) state ON true
+         WHERE state.status='active' ORDER BY state.created_at DESC LIMIT 1`,
       );
       return rows[0]?.id || null;
     },
@@ -208,8 +208,8 @@ export function createPostgresRclsRepository(pool) {
           [version,parentReleaseId,JSON.stringify(manifest),sha256,actorRef],
         );
         await client.query(
-          "INSERT INTO rcls.knowledge_release_events(release_id,status,actor_ref,actor_role,rationale) VALUES ($1,'draft',$2,'system','Created immutable release manifest')",
-          [rows[0].id,actorRef],
+          "INSERT INTO rcls.knowledge_release_events(release_id,status,actor_ref,actor_role,rationale) VALUES ($1,'draft',$2,$3,'Created immutable release manifest')",
+          [rows[0].id,actorRef,arguments[0].actorRole || 'admin'],
         );
         await client.query(
           "INSERT INTO rcls.audit_events(actor_ref,action,object_type,object_id,after_hash) VALUES ($1,'knowledge_release_created','knowledge_release',$2,$3)",
