@@ -157,7 +157,7 @@ export function createPostgresRclsRepository(pool) {
       if (!["processed","rejected","held"].includes(status)) throw new TypeError("invalid_observation_status");
       return tenantTransaction(tenantId, async (db) => {
         const { rows } = await db.query(
-          "UPDATE rcls.learning_observations SET analysis_status=$3,processing_started_at=NULL WHERE id=$1 AND tenant_id=$2 RETURNING id",
+          "UPDATE rcls.learning_observations SET analysis_status=CASE WHEN privacy_status='blocked' THEN 'rejected' ELSE $3 END,processing_started_at=NULL WHERE id=$1 AND tenant_id=$2 RETURNING id",
           [id,tenantId,status],
         );
         if (!rows[0]) throw new Error("observation_not_found");
