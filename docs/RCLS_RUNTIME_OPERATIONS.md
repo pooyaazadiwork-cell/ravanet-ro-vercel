@@ -14,12 +14,12 @@ Enable RCLS only after schema and secrets are configured:
 
 - `RCLS_ENABLED=true`
 - `DATABASE_URL`: dedicated PostgreSQL connection string for the RCLS service.
-- `RCLS_IDENTITY_HMAC_KEY`: base64-encoded random 32-byte key. Used to create tenant-scoped pseudonymous user references from an authenticated subject.
+- `RCLS_IDENTITY_HMAC_KEY`: base64-encoded random 32-byte key. Used to create tenant-scoped pseudonymous user references from an authenticated subject. Keep it separate from the dataset encryption key and stable across deployments; rotation requires a planned identity/consent migration.
 - `RCLS_ADMIN_TOKEN`: at least 32 random characters, paired with `RCLS_ADMIN_REF` (server-assigned reviewer identity).
 - `RCLS_CLINICAL_REVIEW_TOKEN` and `RCLS_CLINICAL_REVIEWER_REF`: separate credential and server-bound identity for clinical reviewers.
 - `RCLS_PRIVACY_REVIEW_TOKEN` and `RCLS_PRIVACY_REVIEWER_REF`: separate credential and server-bound identity for privacy reviewers.
 - `RCLS_MODEL_OWNER_TOKEN` and `RCLS_MODEL_OWNER_REF`: separate credential and server-bound identity for model owners.
-- `RCLS_DATASET_ENCRYPTION_KEY`: base64-encoded random 32-byte key. Required to build an eligible encrypted fine-tuning dataset.
+- `RCLS_DATASET_ENCRYPTION_KEY`: base64-encoded random 32-byte key. Required to encrypt curated examples and build an eligible encrypted fine-tuning dataset. Keep it separate from the identity HMAC key; rotation requires re-encryption.
 - `RCLS_PG_SSL=true` only when the Liara PostgreSQL endpoint requires TLS and its certificate chain is trusted.
 
 Optional model-assisted analysis uses a separate provider configuration:
@@ -28,7 +28,7 @@ Optional model-assisted analysis uses a separate provider configuration:
 - `RCLS_ANALYSIS_MODEL`
 - `RCLS_ANALYSIS_API_KEY`
 
-These are independent RCLS analysis credentials. They do not read or modify `RO_LLM_API_KEY`, `OPENAI_API_KEY`, `RO_LLM_BASE_URL`, or `RO_LLM_MODEL`. If the optional provider is absent or fails, deterministic signal extraction remains available.
+These are independent RCLS analysis credentials. They transmit only minimized user text and bounded RAG excerpts to the selected provider; enable them only after reviewing provider retention, logging, and data-processing terms. They do not read or modify `RO_LLM_API_KEY`, `OPENAI_API_KEY`, `RO_LLM_BASE_URL`, or `RO_LLM_MODEL`. If the optional provider is absent or fails, deterministic signal extraction remains available.
 
 The RAG overlay is disabled unless `RO_RAG_OVERLAY_PATH` points to an exported active release envelope. Do not set this path to a draft or unreviewed file.
 
@@ -57,7 +57,7 @@ Consent revocation is append-only. It blocks and redacts queued quality observat
 
 ## Protected admin endpoints
 
-All endpoints require `Authorization: Bearer <role-token>`. Tokens are separate by role and must not be sent to the browser. Reviewer identities are bound to server-side token configuration; client-supplied reviewer names are ignored. Provision distinct human identities for privacy, clinical and model-owner approvals.
+All endpoints require `Authorization: Bearer <role-token>`. Tokens are separate by role and must not be sent to the browser. Reviewer identities are bound to server-side token configuration; client-supplied reviewer names are ignored. Provision distinct human identities for privacy, clinical and model-owner approvals. The reviewer reference is configured server-side beside each role token; client-supplied names are ignored.
 
 - `GET /api/admin/rcls/conflicts?status=open`
 - `GET /api/admin/rcls/candidates?status=proposed`
