@@ -199,7 +199,7 @@ export function createPostgresRclsRepository(pool) {
       return rows[0] || null;
     },
 
-    async createKnowledgeRelease({ version,parentReleaseId,manifest,sha256,actorRef }) {
+    async createKnowledgeRelease({ version,parentReleaseId,manifest,sha256,actorRef,actorRole }) {
       const client = await pool.connect();
       try {
         await client.query("BEGIN");
@@ -209,7 +209,7 @@ export function createPostgresRclsRepository(pool) {
         );
         await client.query(
           "INSERT INTO rcls.knowledge_release_events(release_id,status,actor_ref,actor_role,rationale) VALUES ($1,'draft',$2,$3,'Created immutable release manifest')",
-          [rows[0].id,actorRef,arguments[0].actorRole || 'admin'],
+          [rows[0].id,actorRef,actorRole || 'admin'],
         );
         await client.query(
           "INSERT INTO rcls.audit_events(actor_ref,action,object_type,object_id,after_hash) VALUES ($1,'knowledge_release_created','knowledge_release',$2,$3)",
@@ -227,8 +227,9 @@ export function createPostgresRclsRepository(pool) {
       const client = await pool.connect();
       try {
         await client.query("BEGIN");
+        await client.query("SELECT id FROM rcls.knowledge_releases WHERE id=$1 FOR UPDATE",[releaseId]);
         const { rows } = await client.query(
-          "SELECT status FROM rcls.knowledge_release_events WHERE release_id=$1 ORDER BY created_at DESC LIMIT 1 FOR UPDATE",
+          "SELECT status FROM rcls.knowledge_release_events WHERE release_id=$1 ORDER BY created_at DESC LIMIT 1",
           [releaseId],
         );
         if (!rows[0]) throw new Error("release_not_found");
