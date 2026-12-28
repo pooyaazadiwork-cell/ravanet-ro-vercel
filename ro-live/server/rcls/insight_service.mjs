@@ -1,0 +1,49 @@
+import { requireConsent } from "./consent.mjs";
+import { minimizeConversation } from "./privacy.mjs";
+import { extractInteractionSignals } from "./insight_extractor.mjs";
+import { compareCandidateToRag } from "./contradiction_detector.mjs";
+
+export function createRclsService({ repository, getKnowledgeChunks, clock = () => new Date() }) {
+  if (!repository) throw new TypeError("rcls_repository_required");
+  return {
+    async capture({ tenantId, userRefHash, purpose = "quality_analysis", event }) {
+      await requireConsent(repository, { tenantId, userRefHash }, purpose);
+      const minimized = minimizeConversation(event);
+      if (!minimized.allowed) return { accepted: false, reason: minimized.reason };
+      const observation = await repository.insertObservation({
+        tenantId, userRefHash, purpose, payload: minimized.payload,
+        sourceEventHash: minimized.payload.source_hash, createdAt: clock().toISOString(),
+      });
+      return { accepted: true, observationId: observation.id };
+    },
+
+    async analyzeNext() {
+      const observation = await repository.claimNextObservation();
+      if (!observation) return { processed: false, reason: "queue_empty" };
+      try {
+        const signals = extractInteractionSignals(observation.minimized_payload);
+        const candidates = [];
+        for (const signal of signals) {
+          const candidate = await repository.upsertCandidate({
+            candidateKey: [observation.id, signal.type, signal.label].join(":"),
+            candidateType: signal.type === "retrieval_gap" ? "retrieval_gap" : "behavior_pattern",
+            payload: signal,
+            provenance: { observationId: observation.id, extractor: "rcls_rules_v1" },
+          });
+          candidates.push(candidate);
+          if (signal.type === "retrieval_gap") {
+            const comparison = compareCandidateToRag({ claim: signal.label }, getKnowledgeChunks());
+            for (const conflict of comparison.conflicts) {
+              await repository.createConflict({ candidateId: candidate.id, releaseId: await repository.getActiveReleaseId(), ...conflict });
+            }
+          }
+        }
+        await repository.finishObservation(observation.id, "processed");
+        return { processed: true, candidates: candidates.length };
+      } catch (error) {
+        await repository.finishObservation(observation.id, "held", String(error?.message || error).slice(0, 300));
+        throw error;
+      }
+    },
+  };
+}
