@@ -13,7 +13,7 @@ All routes require a verified principal belonging to the configured RCLS tenant.
 - `GET /api/rcls/consent` — return purpose-specific consent history for the authenticated subject.
 - `POST /api/rcls/consent` — body: `{"purpose":"quality_analysis","granted":true}`. Supported purposes: `quality_analysis`, `model_training`, `research`. Policy version is server-configured and not accepted from the client. Revocation is a new `granted:false` record.
 - `POST /api/rcls/capture` — body: `{"messages":[...]}`. Accepts at most 40 messages. Only the latest four user messages are minimized; assistant messages are not persisted. Capture requires active `quality_analysis` consent and excludes crisis or secret-bearing events.
-- `POST /api/rcls/training-example` — body: `{"input":"...","output":"...","sourceRef":"..." }`. Requires separate active `model_training` consent. Content is minimized, crisis/secret gated, encrypted at rest and held for independent privacy and clinical review. It is not automatically eligible for a training dataset.
+- `POST /api/rcls/training-example` — body: `{"input":"...","output":"..." }`. Provenance is assigned server-side. Requires separate active `model_training` consent. Content is minimized, crisis/secret gated, encrypted at rest and held for independent privacy and clinical review. It is not automatically eligible for a training dataset.
 
 ## Admin API
 
