@@ -69,6 +69,16 @@ export async function initializeRclsRuntime({
     captureForSubject(input){assertTenant(input.tenantId);return coreService.captureForSubject(input);},
     capture(input){assertTenant(input.tenantId);return coreService.capture(input);},
     analyzeNext(){return coreService.analyzeNext({tenantId});},
+    async analyzeBatch({limit=3}={}) {
+      const max=Math.max(1,Math.min(Number(limit)||3,5));
+      const results=[];
+      for(let i=0;i<max;i++){
+        const result=await coreService.analyzeNext({tenantId});
+        results.push(result);
+        if(!result.processed) break;
+      }
+      return {processed:results.filter((x)=>x.processed).length,results};
+    },
   };
   const consentService = {
     record(input){assertTenant(input.tenantId);return coreConsent.record(input);},
