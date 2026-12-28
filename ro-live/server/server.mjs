@@ -7,6 +7,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { retrieveHybrid, formatContext, ragStats } from "./rag/retrieve.mjs";
+import { initializeRclsRuntime } from "./rcls/runtime.mjs";
 import { assessSafety, crisisReply, postFilter, boundaryReply } from "./safety_lib.mjs";
 import { logSafetyEvent, safetyLogStats } from "./safety_log.mjs";
 import { emptyFormulation, updateFormulation, buildHandoff } from "./handoff.mjs";
@@ -148,7 +149,7 @@ const server = http.createServer(async (req, res) => {
     res.writeHead(200, { "Content-Type": "application/json" });
     return res.end(JSON.stringify({
       ok: true, phase: "product-ops", llm: Boolean(API_KEY), model: API_KEY ? MODEL : null,
-      streaming: true, safetyLib: true, personModel: true, empathySkills: true, rag: ragStats(), rcls: { enabled: Boolean(rclsRuntime.enabled), reason: rclsRuntime.reason || null },
+      streaming: true, safetyLib: true, personModel: true, empathySkills: true, rag: ragStats(), rcls: { enabled: Boolean(rclsRuntime.enabled), reason: rclsRuntime.reason || null, analysisMode: rclsRuntime.analysisMode || "disabled" },
     }));
   }
 
