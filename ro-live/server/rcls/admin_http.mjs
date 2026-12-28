@@ -82,8 +82,10 @@ export function createRclsAdminHandler({
       }
       if (req.method === "POST" && url.pathname === "/api/admin/rcls/worker/analyze") {
         requireRole(role,["admin","model_owner"]);
-        await readBody(req);
-        const result = await service.analyzeNext({tenantId});
+        const body = await readBody(req);
+        const result = service.analyzeBatch
+          ? await service.analyzeBatch({limit:body.limit})
+          : await service.analyzeNext({tenantId});
         json(res,200,result); return true;
       }
       if (req.method === "POST" && url.pathname === "/api/admin/rcls/releases") {
