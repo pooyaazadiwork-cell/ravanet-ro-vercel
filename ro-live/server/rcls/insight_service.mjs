@@ -7,6 +7,7 @@ export function createRclsService({ repository, getKnowledgeChunks, clock = () =
   if (!repository) throw new TypeError("rcls_repository_required");
   return {
     async capture({ tenantId, userRefHash, purpose = "quality_analysis", event }) {
+      if (purpose !== "quality_analysis") throw new Error("capture_pipeline_only_accepts_quality_analysis_consent");
       await requireConsent(repository, { tenantId, userRefHash }, purpose);
       const minimized = minimizeConversation(event);
       if (!minimized.allowed) return { accepted: false, reason: minimized.reason };
@@ -17,10 +18,11 @@ export function createRclsService({ repository, getKnowledgeChunks, clock = () =
       return { accepted: true, observationId: observation.id };
     },
 
-    async analyzeNext() {
-      const observation = await repository.claimNextObservation();
+    async analyzeNext({ tenantId }) {
+      const observation = await repository.claimNextObservation(tenantId);
       if (!observation) return { processed: false, reason: "queue_empty" };
       try {
+        await requireConsent(repository, { tenantId, userRefHash: observation.user_ref_hash }, "quality_analysis");
         const signals = extractInteractionSignals(observation.minimized_payload);
         const candidates = [];
         for (const signal of signals) {
@@ -32,16 +34,21 @@ export function createRclsService({ repository, getKnowledgeChunks, clock = () =
           });
           candidates.push(candidate);
           if (signal.type === "retrieval_gap") {
-            const comparison = compareCandidateToRag({ claim: signal.label }, getKnowledgeChunks());
-            for (const conflict of comparison.conflicts) {
-              await repository.createConflict({ candidateId: candidate.id, releaseId: await repository.getActiveReleaseId(), ...conflict });
+            const comparison = compareCandidateToRag({
+              claim: signal.label + " " + observation.minimized_payload.text,
+            }, getKnowledgeChunks());
+            const releaseId = await repository.getActiveReleaseId();
+            if (releaseId) for (const conflict of comparison.conflicts) {
+              await repository.createConflict({ candidateId: candidate.id, releaseId, ...conflict });
             }
           }
         }
-        await repository.finishObservation(observation.id, "processed");
+        await repository.finishObservation(observation.id, tenantId, "processed");
         return { processed: true, candidates: candidates.length };
       } catch (error) {
-        await repository.finishObservation(observation.id, "held", String(error?.message || error).slice(0, 300));
+        const revoked = error?.code === "RCLS_CONSENT_REQUIRED";
+        await repository.finishObservation(observation.id, tenantId, revoked ? "rejected" : "held");
+        if (revoked) return { processed: false, reason: "consent_revoked" };
         throw error;
       }
     },
