@@ -19,6 +19,8 @@ import { createHash } from "node:crypto";
 import { createTrainingService } from "./training_service.mjs";
 import { createConsentService } from "./consent_service.mjs";
 import { createKnowledgeReleaseService } from "./knowledge_release_service.mjs";
+import { createFineTuningAdapter } from "./fine_tuning_adapter.mjs";
+import { createTrainingRunService } from "./training_run_service.mjs";
 
 const KEY = Buffer.alloc(32,7).toString("base64");
 const TENANT = "10000000-0000-4000-8000-000000000001";
@@ -207,6 +209,34 @@ test("training service encrypts example records and only exports approved encryp
   assert.equal(exported.version,"dataset-v1");
   assert.match(exported.content,/\n/);
   assert.equal(exported.contentSha256,saved.content_sha256);
+});
+test("fine-tuning run lifecycle requires an approved dataset and records provider state", async () => {
+  let run = {id:"run-1",status:"planned",artifact_ref:null};
+  const repository = {
+    createTrainingRun:async()=>({...run}),
+    getTrainingRun:async()=>({...run}),
+    updateTrainingRun:async(input)=>{run={...run,status:input.status,artifact_ref:input.artifactRef || run.artifact_ref};return {...run};},
+  };
+  const trainingService = {
+    exportApprovedDataset:async()=>({
+      version:"dataset-v1",content:'{"messages":[]}\n',
+      contentSha256:"hash",
+      manifest:{eligibleForTraining:true,counts:{total:120},minimumExamples:100},
+    }),
+  };
+  const provider = {
+    createJob:async()=>({id:"provider-job-1",status:"queued"}),
+    getJob:async()=>({status:"succeeded",metrics:{accuracy:0.91}}),
+    cancelJob:async()=>({status:"cancelled"}),
+  };
+  const adapter = createFineTuningAdapter(provider);
+  const service = createTrainingRunService({repository,trainingService,providerAdapter:adapter,providerName:"test-provider"});
+  const submitted = await service.submit({datasetId:"dataset-1",baseModel:"base-model",actorRef:"owner-1"});
+  assert.equal(submitted.status,"queued");
+  assert.equal(submitted.artifact_ref,"provider-job-1");
+  const synced = await service.sync({runId:"run-1",actorRef:"owner-1"});
+  assert.equal(synced.status,"completed");
+  await assert.rejects(()=>service.cancel({runId:"run-1"}),/not_cancellable/);
 });
 test("RCLS capture requires consent and never stores a crisis event", async () => {
   let inserted = 0;
