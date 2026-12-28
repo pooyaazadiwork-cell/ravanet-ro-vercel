@@ -1,0 +1,9 @@
+import { createHmac } from "node:crypto";
+
+export function hashUserReference({ tenantId,subjectId,secret = process.env.RCLS_IDENTITY_HMAC_KEY }) {
+  if (!String(tenantId || "").trim() || !String(subjectId || "").trim()) throw new TypeError("authenticated_tenant_and_subject_required");
+  if (Buffer.from(String(secret || ""),"base64").length < 32) throw new Error("RCLS_IDENTITY_HMAC_KEY_must_be_32_bytes_base64");
+  return createHmac("sha256",Buffer.from(secret,"base64"))
+    .update(String(tenantId) + ":" + String(subjectId))
+    .digest("hex");
+}
