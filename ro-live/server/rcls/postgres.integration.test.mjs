@@ -159,6 +159,11 @@ test("RCLS migration, tenant RLS, consent, conflict queue and training flow work
     assert.equal(await repository.getApprovedTrainingDataset(dataset.id,TENANT),null);
     assert.equal((await repository.getTrainingRun(run.id,TENANT)).status,"blocked");
     assert.equal((await repository.listApprovedTrainingExamples(TENANT)).length,0);
+    await repository.consumeAuthNonce({
+      tenantId:TENANT,nonce:"nonce-expired-cleanup-012345",expiresAt:new Date(Date.now()-60_000).toISOString(),
+    });
+    const retention=await repository.purgeExpired(TENANT);
+    assert.equal(retention.expiredAuthNonces,1);
 
     const hidden=await appPool.query("SELECT id FROM rcls.learning_observations");
     assert.equal(hidden.rows.length,0,"FORCE RLS must deny reads without tenant context");
