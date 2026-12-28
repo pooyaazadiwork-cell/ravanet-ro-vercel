@@ -5,13 +5,19 @@ import { createKnowledgeReleaseService } from "./knowledge_release_service.mjs";
 import { createConsentService } from "./consent_service.mjs";
 import { createRetentionService } from "./retention_service.mjs";
 import { createRclsAdminHandler } from "./admin_http.mjs";
+import { createRclsUserHandler } from "./user_http.mjs";
 import { createOpenAICompatibleRclsAnalyzer } from "./analysis_adapter.mjs";
 import { createFineTuningAdapter } from "./fine_tuning_adapter.mjs";
 import { createTrainingRunService } from "./training_run_service.mjs";
 import { createAggregateService } from "./aggregate_service.mjs";
 import { getKnowledgeChunks,getKnowledgeSources,retrieveHybrid } from "../rag/retrieve.mjs";
 
-export async function initializeRclsRuntime({env=process.env,trainingProviders={}}={}) {
+export async function initializeRclsRuntime({
+  env=process.env,trainingProviders={},
+  resolveAuthenticatedSubject=(req)=>req?.auth && ({
+    tenantId:req.auth.tenantId,subjectId:req.auth.subjectId || req.auth.userId,
+  }),
+}={}) {
   if (env.RCLS_ENABLED !== "true") return {enabled:false,reason:"disabled_by_default"};
   if (!env.DATABASE_URL) return {enabled:false,reason:"database_url_missing"};
   const tenantId = String(env.RCLS_TENANT_ID || "");
@@ -111,6 +117,11 @@ export async function initializeRclsRuntime({env=process.env,trainingProviders={
     handle:createRclsAdminHandler({
       repository,service,trainingService,trainingRunService,releaseService,retentionService,aggregateService,
       tokens,tenantId,allowedOrigins:String(env.RCLS_ADMIN_ORIGINS || "").split(",").map((x)=>x.trim()).filter(Boolean),
+    }),
+    handleUser:createRclsUserHandler({
+      consentService,service,tenantId,
+      policyVersion:env.RCLS_CONSENT_POLICY_VERSION || "rcls-consent-v1",
+      resolveAuthenticatedSubject,
     }),
     service,trainingService,trainingRunService,releaseService,consentService,retentionService,aggregateService,
     async close(){await pool.end();},
