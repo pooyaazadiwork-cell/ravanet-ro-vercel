@@ -31,7 +31,7 @@ function requireRole(role,allowed) {
   if (!allowed.includes(role)) throw new Error("role_not_authorized_for_action");
 }
 
-export function createRclsAdminHandler({ repository,service,trainingService,releaseService,retentionService,tokens }) {
+export function createRclsAdminHandler({ repository,service,trainingService,trainingRunService,releaseService,retentionService,tokens }) {
   if (!repository || !service || !tokens?.admin || String(tokens.admin).length < 32) throw new Error("rcls_admin_runtime_not_configured");
   const queue = createAdminQueue(repository);
   return async function handle(req,res) {
@@ -124,6 +124,28 @@ export function createRclsAdminHandler({ repository,service,trainingService,rele
       if (req.method === "GET" && datasetExport) {
         requireRole(role,["model_owner"]);
         const result = await trainingService.exportApprovedDataset({ datasetId:datasetExport[1] });
+        json(res,200,result); return true;
+      }
+      if (req.method === "POST" && url.pathname === "/api/admin/rcls/training/runs") {
+        requireRole(role,["model_owner"]);
+        if (!trainingRunService) { json(res,503,{ error:"fine_tuning_provider_not_configured" }); return true; }
+        const body = await readBody(req);
+        const result = await trainingRunService.submit({ ...body,actorRef:body.reviewerRef });
+        json(res,201,result); return true;
+      }
+      const runCancel = url.pathname.match(/^\\/api\\/admin\\/rcls\\/training\\/runs\\/([0-9a-f-]+)\\/cancel$/i);
+      if (req.method === "POST" && runCancel) {
+        requireRole(role,["model_owner"]);
+        if (!trainingRunService) { json(res,503,{ error:"fine_tuning_provider_not_configured" }); return true; }
+        const body = await readBody(req);
+        const result = await trainingRunService.cancel({ runId:runCancel[1],actorRef:body.reviewerRef });
+        json(res,200,result); return true;
+      }
+      const runMatch = url.pathname.match(/^\\/api\\/admin\\/rcls\\/training\\/runs\\/([0-9a-f-]+)$/i);
+      if (req.method === "GET" && runMatch) {
+        requireRole(role,["model_owner"]);
+        if (!trainingRunService) { json(res,503,{ error:"fine_tuning_provider_not_configured" }); return true; }
+        const result = await trainingRunService.sync({ runId:runMatch[1] });
         json(res,200,result); return true;
       }
       json(res,404,{ error:"rcls_admin_route_not_found" }); return true;
