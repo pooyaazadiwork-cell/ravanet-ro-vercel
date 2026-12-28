@@ -34,8 +34,9 @@ export function createConsentHttpHandler({
     let principal;
     try { principal=await verifyPrincipal(req); }
     catch(error) {
-      const status=error?.code==="RCLS_AUTH_STORE_UNAVAILABLE"?503:401;
-      respond(res,status,{error:status===503?"rcls_authentication_store_unavailable":"authentication_required"});
+      const status=error?.code==="RCLS_AUTH_STORE_UNAVAILABLE"?503
+        :String(error?.message || "").includes("request_body_too_large")?413:401;
+      respond(res,status,{error:status===503?"rcls_authentication_store_unavailable":status===413?"request_body_too_large":"authentication_required"});
       return true;
     }
     if (!principal?.authenticatedSubjectId) {
