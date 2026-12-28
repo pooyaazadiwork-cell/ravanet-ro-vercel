@@ -23,6 +23,7 @@ import { createFineTuningAdapter } from "./fine_tuning_adapter.mjs";
 import { createTrainingRunService } from "./training_run_service.mjs";
 import { createRclsAdminHandler } from "./admin_http.mjs";
 import { createConsentHttpHandler } from "./consent_http.mjs";
+import { createRclsHmacPrincipalVerifier,signRclsRequest } from "./hmac_auth.mjs";
 import { createAggregateService } from "./aggregate_service.mjs";
 
 const KEY = Buffer.alloc(32,7).toString("base64");
@@ -486,4 +487,37 @@ test("training example submission hashes the verified principal before storage",
   assert.equal(res.status,202);
   assert.equal(submitted.userRefHash,hashUserReference({tenantId:TENANT,subjectId:"auth-user-99",secret:KEY}));
   assert.notEqual(submitted.userRefHash,"spoofed");
+});
+
+test("internal HMAC bridge verifies body, tenant, freshness and single-use nonce", async () => {
+  const now=Date.now(),body=JSON.stringify({purpose:"quality_analysis",granted:true});
+  const seen=new Set();
+  const repository={consumeAuthNonce:async({nonce})=>{if(seen.has(nonce))return false;seen.add(nonce);return true;}};
+  const headers=signRclsRequest({
+    method:"POST",url:"/api/rcls/consent",timestamp:now,nonce:"nonce-0123456789abcdef",
+    tenantId:TENANT,subjectId:"verified-user-1",body,secret:KEY,
+  });
+  const req={method:"POST",url:"/api/rcls/consent",headers,async *[Symbol.asyncIterator](){yield Buffer.from(body);}};
+  const verify=createRclsHmacPrincipalVerifier({secret:KEY,tenantId:TENANT,repository,now:()=>now});
+  const principal=await verify(req);
+  assert.deepEqual(principal,{tenantId:TENANT,authenticatedSubjectId:"verified-user-1"});
+  assert.equal(req.rawBody.toString("utf8"),body);
+  await assert.rejects(()=>verify(req),/authentication_replay/);
+});
+test("internal HMAC bridge rejects altered payloads and expired signatures", async () => {
+  const now=Date.now(),original=JSON.stringify({granted:true}),tampered=JSON.stringify({granted:false});
+  const headers=signRclsRequest({
+    method:"POST",url:"/api/rcls/consent",timestamp:now,nonce:"nonce-tamper-0123456789",
+    tenantId:TENANT,subjectId:"verified-user-2",body:original,secret:KEY,
+  });
+  const repository={consumeAuthNonce:async()=>true};
+  const verify=createRclsHmacPrincipalVerifier({secret:KEY,tenantId:TENANT,repository,now:()=>now});
+  const altered={method:"POST",url:"/api/rcls/consent",headers,async *[Symbol.asyncIterator](){yield Buffer.from(tampered);}};
+  await assert.rejects(()=>verify(altered),/authentication_required/);
+  const expiredHeaders=signRclsRequest({
+    method:"POST",url:"/api/rcls/consent",timestamp:now-600_000,nonce:"nonce-expired-0123456789",
+    tenantId:TENANT,subjectId:"verified-user-2",body:original,secret:KEY,
+  });
+  const expired={method:"POST",url:"/api/rcls/consent",headers:expiredHeaders,async *[Symbol.asyncIterator](){yield Buffer.from(original);}};
+  await assert.rejects(()=>verify(expired),/authentication_required/);
 });
