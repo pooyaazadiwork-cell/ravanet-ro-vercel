@@ -1,5 +1,5 @@
 import { requireConsent } from "./consent.mjs";
-import { minimizeConversation,sha256 } from "./privacy.mjs";
+import { minimizeConversation,minimizeText,sha256 } from "./privacy.mjs";
 import { extractInteractionSignals } from "./insight_extractor.mjs";
 import { compareCandidateToRag } from "./contradiction_detector.mjs";
 import { hashUserReference } from "./identity.mjs";
@@ -76,7 +76,21 @@ export function createRclsService({
           });
           candidates.push(candidate);
           const comparison = compareCandidateToRag({ claim:groundedClaim.claim },ragHits);
-          if (releaseId) for (const conflict of comparison.conflicts) {
+          const conflicts = [...comparison.conflicts];
+          if (!conflicts.length && groundedClaim.possible_conflict &&
+              groundedClaim.source_refs.length && groundedClaim.related_chunk_ids.length) {
+            const referenceChunk = ragHits.find((chunk)=>groundedClaim.related_chunk_ids.includes(chunk.id));
+            conflicts.push({
+              conflict_type:"semantic_possible_conflict",severity:"review",
+              claim_candidate:groundedClaim.claim,
+              claim_reference:String(referenceChunk?.title || groundedClaim.source_refs[0]),
+              affected_chunk_ids:groundedClaim.related_chunk_ids,
+              confidence:groundedClaim.confidence,
+              rationale:minimizeText(groundedClaim.conflict_rationale || "Model-assisted semantic inconsistency candidate; clinician review required.",600),
+              status:"open",
+            });
+          }
+          if (releaseId) for (const conflict of conflicts) {
             await repository.createConflict({
               tenantId,userRefHash:observation.user_ref_hash,candidateId:candidate.id,releaseId,...conflict,
               source_refs:groundedClaim.source_refs || [],
