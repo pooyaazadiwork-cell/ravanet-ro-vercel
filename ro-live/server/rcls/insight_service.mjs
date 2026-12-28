@@ -1,8 +1,8 @@
 import { requireConsent } from "./consent.mjs";
-import { minimizeConversation,minimizeText,sha256 } from "./privacy.mjs";
+import { minimizeConversation,minimizeText } from "./privacy.mjs";
 import { extractInteractionSignals } from "./insight_extractor.mjs";
 import { compareCandidateToRag } from "./contradiction_detector.mjs";
-import { hashUserReference } from "./identity.mjs";
+import { hashUserReference,keyedDigest } from "./identity.mjs";
 
 export function createRclsService({
   repository,getKnowledgeChunks,identitySecret = process.env.RCLS_IDENTITY_HMAC_KEY,
@@ -13,7 +13,7 @@ export function createRclsService({
   const capture = async ({ tenantId,userRefHash,purpose = "quality_analysis",event }) => {
     if (purpose !== "quality_analysis") throw new Error("capture_pipeline_only_accepts_quality_analysis_consent");
     await requireConsent(repository,{ tenantId,userRefHash },purpose);
-    const minimized = minimizeConversation(event);
+    const minimized = minimizeConversation(event,{hashSecret:identitySecret});
     if (!minimized.allowed) return { accepted:false,reason:minimized.reason };
     const observation = await repository.insertObservation({
       tenantId,userRefHash,purpose,payload:minimized.payload,
@@ -40,12 +40,12 @@ export function createRclsService({
           try { modelAnalysis = await analyze(observation.minimized_payload,ragHits) || modelAnalysis; }
           catch { modelAnalysisFailed = true; }
         }
-        const fallbackSignals = extractInteractionSignals(observation.minimized_payload);
+        const fallbackSignals = extractInteractionSignals(observation.minimized_payload,{hashSecret:identitySecret});
         const signalMap = new Map();
         for (const signal of [...fallbackSignals,...(modelAnalysis.signals || [])]) {
           const key = signal.type + ":" + signal.label;
           if (!signalMap.has(key)) signalMap.set(key,{
-            ...signal,evidence_hash:signal.evidence_hash || sha256(observation.minimized_payload.text),
+            ...signal,evidence_hash:signal.evidence_hash || keyedDigest({value:observation.minimized_payload.text,secret:identitySecret,purpose:"signal-evidence"}),
           });
         }
         const candidates = [];
@@ -69,7 +69,7 @@ export function createRclsService({
           };
           const candidate = await repository.upsertCandidate({
             tenantId,userRefHash:observation.user_ref_hash,
-            candidateKey:[observation.id,"knowledge_claim",sha256(groundedClaim.claim)].join(":"),
+            candidateKey:[observation.id,"knowledge_claim",keyedDigest({value:groundedClaim.claim,secret:identitySecret,purpose:"claim-key"})].join(":"),
             candidateType:"knowledge_claim",
             payload:{ ...groundedClaim,reviewStatus:"proposed",notClinicalTruth:true },
             provenance:{ observationId:observation.id,tenantId,extractor:"rcls_model_analysis",requiresHumanReview:true },
