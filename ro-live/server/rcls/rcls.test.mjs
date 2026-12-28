@@ -246,7 +246,7 @@ test("admin reviewer identity comes from the configured role token", async () =>
     decideConflict:async(input)=>{decision=input;return {status:"in_review"};},
   };
   const adminToken = "test-admin-token-1234567890-abcdef";
-  const clinicalToken = "test-clinical-token-1234567890";
+  const clinicalToken = "test-clinical-token-1234567890-xyz";
   const handler = createRclsAdminHandler({
     repository,service:{},trainingService:{},releaseService:{},retentionService:{},
     tokens:{
