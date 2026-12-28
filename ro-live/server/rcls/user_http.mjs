@@ -1,4 +1,5 @@
 import { PURPOSES } from "./consent.mjs";
+import { hashUserReference } from "./identity.mjs";
 
 function json(res,status,payload) {
   res.writeHead(status,{"Content-Type":"application/json; charset=utf-8","Cache-Control":"no-store"});
@@ -21,14 +22,14 @@ function resolveDefaultSubject(req) {
 }
 
 export function createRclsUserHandler({
-  consentService,service,tenantId,policyVersion="rcls-consent-v1",
-  resolveAuthenticatedSubject=resolveDefaultSubject,
+  consentService,service,trainingService,tenantId,identitySecret=process.env.RCLS_IDENTITY_HMAC_KEY,
+  policyVersion="rcls-consent-v1",resolveAuthenticatedSubject=resolveDefaultSubject,
 }) {
   if(!consentService || !service || !tenantId) throw new TypeError("rcls_user_handler_dependencies_required");
   if(!String(policyVersion).trim()) throw new TypeError("rcls_consent_policy_version_required");
   return async function handleUser(req,res) {
     const url=new URL(req.url,"http://localhost");
-    if(!["/api/rcls/consent","/api/rcls/capture"].includes(url.pathname)) return false;
+    if(!["/api/rcls/consent","/api/rcls/capture","/api/rcls/training-example"].includes(url.pathname)) return false;
     let subject;
     try { subject=await resolveAuthenticatedSubject(req); }
     catch { subject=null; }
@@ -59,6 +60,19 @@ export function createRclsUserHandler({
         const result=await service.captureForSubject({
           tenantId,authenticatedSubjectId:subject.subjectId,
           event:{messages:body.messages},
+        });
+        json(res,result.accepted?202:200,result); return true;
+      }
+      if(req.method==="POST" && url.pathname==="/api/rcls/training-example") {
+        if(!trainingService) { json(res,503,{error:"training_examples_unavailable"}); return true; }
+        const body=await readBody(req);
+        if(typeof body.input!=="string" || typeof body.output!=="string" ||
+           body.input.length>6000 || body.output.length>6000) {
+          json(res,400,{error:"training_example_input_output_required"}); return true;
+        }
+        const userRefHash=hashUserReference({tenantId,subjectId:subject.subjectId,secret:identitySecret});
+        const result=await trainingService.submitCuratedExample({
+          tenantId,userRefHash,input:body.input,output:body.output,sourceRef:body.sourceRef || "user_submitted",
         });
         json(res,result.accepted?202:200,result); return true;
       }
