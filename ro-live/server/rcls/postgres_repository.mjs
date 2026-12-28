@@ -150,7 +150,7 @@ export function createPostgresRclsRepository(pool) {
           [tenantId],
         );
         const { rows: expiredExamples } = await db.query(
-          "SELECT DISTINCT user_ref_hash FROM rcls.training_examples WHERE tenant_id=$1 AND expires_at <= now() AND input_text <> '[REVOKED]'",
+          "SELECT DISTINCT user_ref_hash FROM rcls.training_examples WHERE tenant_id=$1 AND expires_at <= now() AND encrypted_payload IS NOT NULL",
           [tenantId],
         );
         let revokedDatasets = [];
