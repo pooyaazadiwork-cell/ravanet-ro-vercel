@@ -7,10 +7,18 @@ function safeTokenMatch(header, expected) {
   const b = Buffer.from(String(expected || ""));
   return a.length > 0 && a.length === b.length && timingSafeEqual(a,b);
 }
+function resolveRole(header,tokens) {
+  for (const [role,token] of Object.entries(tokens || {})) {
+    if (String(token || "").length >= 32 && safeTokenMatch(header,token)) return role;
+  }
+  return null;
+}
 async function readBody(req) {
   const chunks = [];
+  let size = 0;
   for await (const chunk of req) {
-    if (chunks.reduce((n,x) => n+x.length,0) > 64_000) throw new Error("request_body_too_large");
+    size += chunk.length;
+    if (size > 64_000) throw new Error("request_body_too_large");
     chunks.push(chunk);
   }
   return JSON.parse(Buffer.concat(chunks).toString("utf8") || "{}");
@@ -19,31 +27,85 @@ function json(res,status,payload) {
   res.writeHead(status,{"Content-Type":"application/json; charset=utf-8","Cache-Control":"no-store"});
   res.end(JSON.stringify(payload));
 }
+function requireRole(role,allowed) {
+  if (!allowed.includes(role)) throw new Error("role_not_authorized_for_action");
+}
 
-export function createRclsAdminHandler({ repository, service, adminToken }) {
-  if (!repository || !service || String(adminToken || "").length < 32) throw new Error("rcls_admin_runtime_not_configured");
+export function createRclsAdminHandler({ repository,service,trainingService,releaseService,tokens }) {
+  if (!repository || !service || !tokens?.admin || String(tokens.admin).length < 32) throw new Error("rcls_admin_runtime_not_configured");
   const queue = createAdminQueue(repository);
   return async function handle(req,res) {
     const url = new URL(req.url,"http://localhost");
     if (!url.pathname.startsWith("/api/admin/rcls/")) return false;
-    if (!safeTokenMatch(req.headers.authorization,adminToken)) {
-      json(res,401,{ error:"unauthorized" }); return true;
-    }
+    const role = resolveRole(req.headers.authorization,tokens);
+    if (!role) { json(res,401,{ error:"unauthorized" }); return true; }
     try {
       if (req.method === "GET" && url.pathname === "/api/admin/rcls/conflicts") {
         const items = await queue.list({ status:url.searchParams.get("status") || "open",limit:url.searchParams.get("limit") || 50 });
         json(res,200,{ items }); return true;
       }
       if (req.method === "POST" && url.pathname === "/api/admin/rcls/worker/analyze") {
+        requireRole(role,["admin","model_owner"]);
         const body = await readBody(req);
         if (!body.tenantId) { json(res,400,{ error:"tenant_id_required" }); return true; }
         const result = await service.analyzeNext({ tenantId:body.tenantId });
         json(res,200,result); return true;
       }
-      const match = url.pathname.match(/^\\/api\\/admin\\/rcls\\/conflicts\\/([0-9a-f-]+)\\/decision$/i);
-      if (req.method === "POST" && match) {
+      if (req.method === "POST" && url.pathname === "/api/admin/rcls/releases") {
+        requireRole(role,["admin","clinical_reviewer"]);
         const body = await readBody(req);
-        const result = await queue.decide({ ...body, conflictId:match[1] });
+        const result = await releaseService.draft({
+          version:body.version,entries:body.entries,reviewer:{ ref:body.reviewerRef,role },rationale:body.rationale,
+        });
+        json(res,201,result); return true;
+      }
+      if (req.method === "GET" && url.pathname === "/api/admin/rcls/releases/active/export") {
+        requireRole(role,["admin","model_owner"]);
+        const result = await releaseService.exportActive();
+        if (!result) { json(res,404,{ error:"active_release_not_found" }); return true; }
+        json(res,200,result); return true;
+      }
+      const releaseMatch = url.pathname.match(/^\\/api\\/admin\\/rcls\\/releases\\/([0-9a-f-]+)\\/transition$/i);
+      if (req.method === "POST" && releaseMatch) {
+        requireRole(role,["admin","clinical_reviewer","model_owner"]);
+        const body = await readBody(req);
+        const input = { releaseId:releaseMatch[1],to:body.to,actorRef:body.reviewerRef,actorRole:role,rationale:body.rationale };
+        const result = body.to === "active" ? await releaseService.activate(input) : await releaseService.transition(input);
+        json(res,200,result); return true;
+      }
+      const conflictMatch = url.pathname.match(/^\\/api\\/admin\\/rcls\\/conflicts\\/([0-9a-f-]+)\\/decision$/i);
+      if (req.method === "POST" && conflictMatch) {
+        requireRole(role,["admin","clinical_reviewer","privacy_reviewer"]);
+        const body = await readBody(req);
+        const result = await queue.decide({ ...body,conflictId:conflictMatch[1],reviewerRole:role });
+        json(res,200,result); return true;
+      }
+      const exampleMatch = url.pathname.match(/^\\/api\\/admin\\/rcls\\/training\\/examples\\/([0-9a-f-]+)\\/review$/i);
+      if (req.method === "POST" && exampleMatch) {
+        requireRole(role,["privacy_reviewer","clinical_reviewer"]);
+        const body = await readBody(req);
+        const result = await trainingService.reviewExample({
+          ...body,exampleId:exampleMatch[1],reviewerRole:role,
+        });
+        json(res,200,result); return true;
+      }
+      if (req.method === "POST" && url.pathname === "/api/admin/rcls/training/datasets/build") {
+        requireRole(role,["admin"]);
+        const body = await readBody(req);
+        const result = await trainingService.buildDataset(body);
+        json(res,result.eligible ? 201 : 200,result); return true;
+      }
+      const datasetReview = url.pathname.match(/^\\/api\\/admin\\/rcls\\/training\\/datasets\\/([0-9a-f-]+)\\/review$/i);
+      if (req.method === "POST" && datasetReview) {
+        requireRole(role,["privacy_reviewer","clinical_reviewer","model_owner"]);
+        const body = await readBody(req);
+        const result = await trainingService.reviewDataset({ ...body,datasetId:datasetReview[1],reviewerRole:role });
+        json(res,200,result); return true;
+      }
+      const datasetExport = url.pathname.match(/^\\/api\\/admin\\/rcls\\/training\\/datasets\\/([0-9a-f-]+)\\/export$/i);
+      if (req.method === "GET" && datasetExport) {
+        requireRole(role,["model_owner"]);
+        const result = await trainingService.exportApprovedDataset({ datasetId:datasetExport[1] });
         json(res,200,result); return true;
       }
       json(res,404,{ error:"rcls_admin_route_not_found" }); return true;
