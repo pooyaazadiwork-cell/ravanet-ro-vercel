@@ -92,6 +92,16 @@ export async function initializeRclsRuntime({env=process.env,trainingProviders={
     await pool.query("SELECT 1 FROM rcls.training_example_reviews LIMIT 0");
     await pool.query("SELECT 1 FROM rcls.training_runs LIMIT 0");
     await pool.query("SELECT 1 FROM rcls.training_examples LIMIT 0");
+    const schemaCheck = await pool.query(
+      `SELECT COUNT(*)::int AS present
+       FROM information_schema.columns
+       WHERE table_schema='rcls' AND (
+         (table_name='learning_observations' AND column_name IN ('consent_record_id','purpose','privacy_status')) OR
+         (table_name='learning_candidates' AND column_name IN ('tenant_id','user_ref_hash')) OR
+         (table_name='knowledge_conflicts' AND column_name IN ('tenant_id','user_ref_hash'))
+       )`,
+    );
+    if (Number(schemaCheck.rows?.[0]?.present || 0) !== 7) throw new Error("rcls_schema_contract_mismatch");
   } catch (error) {
     await pool.end();
     return {enabled:false,reason:"schema_not_ready",detail:String(error?.message || error).slice(0,160)};
