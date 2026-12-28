@@ -296,6 +296,41 @@ export function createPostgresRclsRepository(pool) {
       },input.userRefHash);
     },
 
+    async listSignalAggregates({ tenantId,windowDays = 30,minimumUsers = 5 }) {
+      return tenantTransaction(tenantId,async (db) => {
+        const { rows } = await db.query(
+          `SELECT lc.candidate_type,lc.proposed_payload->>'label' AS label,
+             COUNT(*)::int AS observations,COUNT(DISTINCT o.user_ref_hash)::int AS distinct_users,
+             (now()-make_interval(days=>$2)) AS window_start
+           FROM rcls.learning_candidates lc
+           JOIN rcls.learning_observations o ON lc.provenance->>'observationId'=o.id::text
+           WHERE o.tenant_id=$1 AND o.created_at>=now()-make_interval(days=>$2)
+             AND o.privacy_status='passed' AND o.analysis_status='processed'
+             AND lc.status IN ('proposed','review','approved')
+             AND lc.candidate_type IN ('user_correction','explicit_feedback','intent_signal','behavior_pattern','retrieval_gap')
+             AND COALESCE(lc.proposed_payload->>'label','') <> ''
+           GROUP BY lc.candidate_type,lc.proposed_payload->>'label'
+           HAVING COUNT(DISTINCT o.user_ref_hash)>=$3
+           ORDER BY distinct_users DESC,observations DESC LIMIT 50`,
+          [tenantId,windowDays,minimumUsers],
+        );
+        return rows;
+      });
+    },
+
+    async upsertAggregateCandidate(input) {
+      const { rows } = await pool.query(
+        `INSERT INTO rcls.learning_candidates(candidate_key,candidate_type,proposed_payload,provenance,status)
+         VALUES ($1,'aggregate_pattern',$2::jsonb,$3::jsonb,'proposed')
+         ON CONFLICT(candidate_key) DO UPDATE SET
+           proposed_payload=EXCLUDED.proposed_payload,provenance=EXCLUDED.provenance,
+           status=CASE WHEN rcls.learning_candidates.provenance->>'reason'='aggregate_recompute_required' THEN 'proposed' ELSE rcls.learning_candidates.status END
+         RETURNING id,candidate_key,status`,
+        [input.candidateKey,JSON.stringify(input.payload),JSON.stringify(input.provenance)],
+      );
+      return rows[0];
+    },
+
     async listCandidates({ status = "proposed",limit = 50 } = {}) {
       const { rows } = await pool.query(
         `SELECT id,candidate_key,candidate_type,proposed_payload,provenance,confidence,status,created_at
