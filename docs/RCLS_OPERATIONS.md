@@ -87,7 +87,7 @@ SUBJECT_ID
 SHA256_OF_RAW_REQUEST_BODY_HEX
 ```
 
-The signature key is the base64-decoded `RCLS_INTERNAL_AUTH_SECRET`. Sign the exact raw request body bytes sent to the server. The timestamp must be within five minutes of server time. Nonces are consumed once in PostgreSQL and protected by tenant RLS, so retries must use a fresh nonce and signature. The platform backend must never forward its HMAC secret to a user agent.
+The signature key is the base64-decoded `RCLS_INTERNAL_AUTH_SECRET`. Keep it distinct from `RCLS_IDENTITY_HMAC_KEY` and `RCLS_DATASET_ENCRYPTION_KEY`; never reuse one key for multiple purposes. Sign the exact raw request body bytes sent to the server. The timestamp must be within five minutes of server time. Nonces are consumed once in PostgreSQL and protected by tenant RLS, so retries must use a fresh nonce and signature. The platform backend must never forward its HMAC secret to a user agent.
 
 ## Scheduled worker
 
