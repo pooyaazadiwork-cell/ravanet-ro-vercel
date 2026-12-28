@@ -342,7 +342,7 @@ export function createPostgresRclsRepository(pool) {
            VALUES ($1,NULL,$2,'aggregate_pattern',$3::jsonb,$4::jsonb,'proposed')
            ON CONFLICT(candidate_key) DO UPDATE SET
              proposed_payload=EXCLUDED.proposed_payload,provenance=EXCLUDED.provenance,
-             status=CASE WHEN rcls.learning_candidates.provenance->>'reason'='aggregate_recompute_required' THEN 'proposed' ELSE rcls.learning_candidates.status END
+             status=CASE WHEN existing.provenance->>'reason'='aggregate_recompute_required' THEN 'proposed' ELSE existing.status END
            RETURNING id,candidate_key,status`,
           [input.provenance.tenantId,input.candidateKey,JSON.stringify(input.payload),JSON.stringify(input.provenance)],
         );
