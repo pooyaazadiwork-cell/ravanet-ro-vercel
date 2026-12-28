@@ -167,46 +167,81 @@ export function createPostgresRclsRepository(pool) {
 
     async purgeExpired(tenantId) {
       return tenantTransaction(tenantId, async (db) => {
-        const { rows: observations } = await db.query(
-          `UPDATE rcls.learning_observations SET privacy_status='blocked',analysis_status='rejected',minimized_payload='{}'::jsonb
-           WHERE tenant_id=$1 AND expires_at <= now() AND privacy_status <> 'blocked' RETURNING id`,
+        const { rows: qualityUsers } = await db.query(
+          "SELECT DISTINCT user_ref_hash FROM rcls.learning_observations WHERE tenant_id=$1 AND expires_at<=now() AND privacy_status<>'blocked' ORDER BY user_ref_hash",
           [tenantId],
         );
-        const { rows: expiredExamples } = await db.query(
-          "SELECT DISTINCT user_ref_hash FROM rcls.training_examples WHERE tenant_id=$1 AND expires_at <= now() AND encrypted_payload IS NOT NULL",
-          [tenantId],
-        );
-        let revokedDatasets = [];
-        for (const row of expiredExamples) {
+        let observationsRedacted = 0;
+        for (const user of qualityUsers) {
+          await db.query("SELECT pg_advisory_xact_lock(hashtextextended($1,0))",[String(tenantId)+":"+user.user_ref_hash]);
+          const { rows: expired } = await db.query(
+            "SELECT id FROM rcls.learning_observations WHERE tenant_id=$1 AND user_ref_hash=$2 AND expires_at<=now() AND privacy_status<>'blocked'",
+            [tenantId,user.user_ref_hash],
+          );
+          if (!expired.length) continue;
+          const ids = expired.map((x)=>x.id);
           await db.query(
-            "UPDATE rcls.training_examples SET review_status='rejected',encrypted_payload=NULL,encryption_iv=NULL,encryption_tag=NULL WHERE tenant_id=$1 AND user_ref_hash=$2",
-            [tenantId,row.user_ref_hash],
+            `UPDATE rcls.knowledge_conflicts SET status='resolved_reject',claim_candidate='[REDACTED]',
+             claim_reference='[REDACTED]',affected_chunk_ids='{}',source_refs='[]'::jsonb,
+             rationale='Retention expired; derived evidence redacted',resolved_at=now()
+             WHERE candidate_id IN (
+               SELECT id FROM rcls.learning_candidates
+               WHERE provenance->>'observationId' = ANY($1::text[])
+             )`,
+            [ids.map(String)],
+          );
+          await db.query(
+            `UPDATE rcls.learning_candidates SET status='rejected',proposed_payload='{"redacted":true}'::jsonb,
+             provenance='{"reason":"retention_expired"}'::jsonb,confidence=NULL
+             WHERE provenance->>'observationId' = ANY($1::text[])`,
+            [ids.map(String)],
+          );
+          const { rows: redacted } = await db.query(
+            `UPDATE rcls.learning_observations SET privacy_status='blocked',analysis_status='rejected',
+             minimized_payload='{}'::jsonb,source_event_hash=NULL
+             WHERE tenant_id=$1 AND id=ANY($2::uuid[]) RETURNING id`,
+            [tenantId,ids],
+          );
+          observationsRedacted += redacted.length;
+        }
+
+        const { rows: expiredExamples } = await db.query(
+          "SELECT id,user_ref_hash FROM rcls.training_examples WHERE tenant_id=$1 AND expires_at<=now() AND encrypted_payload IS NOT NULL ORDER BY user_ref_hash,id",
+          [tenantId],
+        );
+        const revokedDatasets = [];
+        for (const example of expiredExamples) {
+          await db.query("SELECT pg_advisory_xact_lock(hashtextextended($1,0))",[String(tenantId)+":"+example.user_ref_hash]);
+          await db.query(
+            "UPDATE rcls.training_examples SET review_status='rejected',encrypted_payload=NULL,encryption_iv=NULL,encryption_tag=NULL WHERE tenant_id=$1 AND id=$2",
+            [tenantId,example.id],
           );
           const { rows } = await db.query(
             `UPDATE rcls.training_datasets SET status='revoked',encrypted_content=NULL,encryption_iv=NULL,encryption_tag=NULL
              WHERE status IN ('draft','privacy_review','clinical_review','approved','exported')
-             AND manifest->'lineage' @> jsonb_build_array(jsonb_build_object('userRefHash',$1)) RETURNING id`,
-            [row.user_ref_hash],
+             AND manifest->'lineage' @> jsonb_build_array(jsonb_build_object('exampleId',$1)) RETURNING id`,
+            [String(example.id)],
           );
           revokedDatasets.push(...rows);
         }
         if (revokedDatasets.length) {
+          const datasetIds = [...new Set(revokedDatasets.map((x)=>x.id))];
           await db.query(
-            `UPDATE rcls.training_runs SET status='blocked'
-             WHERE dataset_id = ANY($1::uuid[]) AND status IN ('planned','queued','running')`,
-            [revokedDatasets.map((x)=>x.id)],
+            "UPDATE rcls.training_runs SET status='blocked' WHERE dataset_id=ANY($1::uuid[]) AND status IN ('planned','queued','running')",
+            [datasetIds],
           );
           await db.query(
             `UPDATE rcls.model_releases SET status='rolled_back'
-             WHERE training_run_id IN (SELECT tr.id FROM rcls.training_runs tr JOIN rcls.training_datasets d ON d.id=tr.dataset_id WHERE d.status='revoked')
+             WHERE training_run_id IN (SELECT tr.id FROM rcls.training_runs tr WHERE tr.dataset_id=ANY($1::uuid[]))
              AND status IN ('candidate','canary','active')`,
+            [datasetIds],
           );
         }
         await db.query(
           "INSERT INTO rcls.audit_events(actor_ref,action,object_type,object_id,metadata) VALUES ('system','retention_purge','tenant',$1,$2::jsonb)",
-          [tenantId,JSON.stringify({ observationsRedacted:observations.length,expiredUsers:expiredExamples.length,datasetsRevoked:revokedDatasets.length })],
+          [tenantId,JSON.stringify({ observationsRedacted,expiredExamples:expiredExamples.length,datasetsRevoked:revokedDatasets.length })],
         );
-        return { observationsRedacted:observations.length,expiredUsers:expiredExamples.length,datasetsRevoked:revokedDatasets.length };
+        return { observationsRedacted,expiredExamples:expiredExamples.length,datasetsRevoked:revokedDatasets.length };
       });
     },
 
