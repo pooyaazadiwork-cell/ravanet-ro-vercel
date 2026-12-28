@@ -103,7 +103,7 @@ test("RCLS migration, tenant RLS, consent, conflict queue and training flow work
 
     const dataset=await repository.saveTrainingDataset({
       version:"rcls-integration-dataset-v1",
-      manifest:{tenantId:TENANT,counts:{total:1,uniqueUsers:1}},
+      manifest:{tenantId:TENANT,counts:{total:1,uniqueUsers:1},lineage:[{exampleId:submitted.id,userRefHash:"subject-hash-1"}]},
       contentSha256:"b".repeat(64),consentAudit:{policyVersion:"training-policy-v1"},
       encrypted:{ciphertext:Buffer.from("encrypted"),iv:Buffer.alloc(12,1),tag:Buffer.alloc(16,2)},
     });
@@ -130,6 +130,13 @@ test("RCLS migration, tenant RLS, consent, conflict queue and training flow work
     assert.equal(updatedRun.status,"queued");
     assert.equal((await repository.getTrainingRun(run.id,TENANT)).status,"queued");
     assert.ok(await repository.getApprovedTrainingDataset(dataset.id,TENANT));
+    await repository.recordConsent({
+      tenantId:TENANT,userRefHash:"subject-hash-1",purpose:"model_training",
+      granted:false,policyVersion:"training-policy-v1",
+    });
+    assert.equal(await repository.getApprovedTrainingDataset(dataset.id,TENANT),null);
+    assert.equal((await repository.getTrainingRun(run.id,TENANT)).status,"blocked");
+    assert.equal((await repository.listApprovedTrainingExamples(TENANT)).length,0);
 
     const hidden=await appPool.query("SELECT id FROM rcls.learning_observations");
     assert.equal(hidden.rows.length,0,"FORCE RLS must deny reads without tenant context");
