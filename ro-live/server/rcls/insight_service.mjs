@@ -51,6 +51,7 @@ export function createRclsService({
         const candidates = [];
         for (const signal of signalMap.values()) {
           const candidate = await repository.upsertCandidate({
+            tenantId,userRefHash:observation.user_ref_hash,
             candidateKey:[observation.id,signal.type,signal.label].join(":"),
             candidateType:signal.type,payload:signal,
             provenance:{ observationId:observation.id,extractor:analyze && !modelAnalysisFailed ? "rcls_hybrid_v1" : "rcls_rules_v1" },
@@ -67,6 +68,7 @@ export function createRclsService({
             source_refs:(proposed.source_refs || []).filter((id)=>availableSourceIds.has(id)),
           };
           const candidate = await repository.upsertCandidate({
+            tenantId,userRefHash:observation.user_ref_hash,
             candidateKey:[observation.id,"knowledge_claim",sha256(groundedClaim.claim)].join(":"),
             candidateType:"knowledge_claim",
             payload:{ ...groundedClaim,reviewStatus:"proposed",notClinicalTruth:true },
@@ -76,7 +78,7 @@ export function createRclsService({
           const comparison = compareCandidateToRag({ claim:groundedClaim.claim },ragHits);
           if (releaseId) for (const conflict of comparison.conflicts) {
             await repository.createConflict({
-              candidateId:candidate.id,releaseId,...conflict,
+              tenantId,userRefHash:observation.user_ref_hash,candidateId:candidate.id,releaseId,...conflict,
               source_refs:groundedClaim.source_refs || [],
             });
           }
