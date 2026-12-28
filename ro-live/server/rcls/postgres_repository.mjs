@@ -587,24 +587,27 @@ export function createPostgresRclsRepository(pool) {
     },
 
     async saveTrainingDataset(input) {
-      const { rows } = await pool.query(
-        `INSERT INTO rcls.training_datasets(version,manifest,content_sha256,consent_audit,split_strategy,status,encrypted_content,encryption_iv,encryption_tag)
-         VALUES ($1,$2::jsonb,$3,$4::jsonb,'user_disjoint','draft',$5,$6,$7) RETURNING id,version,status`,
-        [input.version,JSON.stringify(input.manifest),input.contentSha256,JSON.stringify(input.consentAudit),input.encrypted.ciphertext,input.encrypted.iv,input.encrypted.tag],
-      );
-      await pool.query(
-        "INSERT INTO rcls.audit_events(actor_ref,action,object_type,object_id,after_hash,metadata) VALUES ('system','training_dataset_created','training_dataset',$1,$2,$3::jsonb)",
-        [rows[0].id,input.contentSha256,JSON.stringify({ version:input.version, counts:input.manifest.counts })],
-      );
-      return rows[0];
+      return tenantTransaction(input.manifest.tenantId,async (db) => {
+        const { rows } = await db.query(
+          `INSERT INTO rcls.training_datasets(tenant_id,version,manifest,content_sha256,consent_audit,split_strategy,status,encrypted_content,encryption_iv,encryption_tag)
+           VALUES ($1,$2,$3::jsonb,$4,$5::jsonb,'user_disjoint','draft',$6,$7,$8) RETURNING id,version,status`,
+          [input.manifest.tenantId,input.version,JSON.stringify(input.manifest),input.contentSha256,JSON.stringify(input.consentAudit),input.encrypted.ciphertext,input.encrypted.iv,input.encrypted.tag],
+        );
+        await db.query(
+          "INSERT INTO rcls.audit_events(actor_ref,action,object_type,object_id,after_hash,metadata) VALUES ('system','training_dataset_created','training_dataset',$1,$2,$3::jsonb)",
+          [rows[0].id,input.contentSha256,JSON.stringify({ version:input.version, counts:input.manifest.counts })],
+        );
+        return rows[0];
+      });
     },
 
     async createTrainingRun(input) {
       const client = await pool.connect();
       try {
         await client.query("BEGIN");
+        await client.query("SELECT set_config('app.tenant_id',$1,true)",[String(input.tenantId)]);
         const { rows: datasetRows } = await client.query(
-          "SELECT id FROM rcls.training_datasets WHERE id=$1 AND status='approved' AND manifest->>'tenantId'=$2 FOR UPDATE",
+          "SELECT id FROM rcls.training_datasets WHERE id=$1 AND tenant_id=$2 AND status='approved' AND manifest->>'tenantId'=$2 FOR UPDATE",
           [input.datasetId,input.tenantId],
         );
         if (!datasetRows[0]) throw new Error("approved_training_dataset_required");
@@ -627,11 +630,13 @@ export function createPostgresRclsRepository(pool) {
     },
 
     async getTrainingRun(id,tenantId) {
-      const { rows } = await pool.query(
-        "SELECT tr.id,tr.dataset_id,tr.provider,tr.base_model,tr.status,tr.metrics,tr.artifact_ref,tr.created_at,tr.completed_at FROM rcls.training_runs tr JOIN rcls.training_datasets d ON d.id=tr.dataset_id WHERE tr.id=$1 AND d.manifest->>'tenantId'=$2",
-        [id,tenantId],
-      );
-      return rows[0] || null;
+      return tenantTransaction(tenantId,async (db) => {
+        const { rows } = await db.query(
+          "SELECT tr.id,tr.dataset_id,tr.provider,tr.base_model,tr.status,tr.metrics,tr.artifact_ref,tr.created_at,tr.completed_at FROM rcls.training_runs tr JOIN rcls.training_datasets d ON d.id=tr.dataset_id WHERE tr.id=$1 AND d.tenant_id=$2",
+          [id,tenantId],
+        );
+        return rows[0] || null;
+      });
     },
 
     async updateTrainingRun(input) {
@@ -660,7 +665,8 @@ export function createPostgresRclsRepository(pool) {
       const client = await pool.connect();
       try {
         await client.query("BEGIN");
-        const { rows } = await client.query("SELECT id,status FROM rcls.training_datasets WHERE id=$1 AND manifest->>'tenantId'=$2 FOR UPDATE",[input.datasetId,input.tenantId]);
+        await client.query("SELECT set_config('app.tenant_id',$1,true)",[String(input.tenantId)]);
+        const { rows } = await client.query("SELECT id,status FROM rcls.training_datasets WHERE id=$1 AND tenant_id=$2 FOR UPDATE",[input.datasetId,input.tenantId]);
         if (!rows[0] || ["revoked","exported"].includes(rows[0].status)) throw new Error("dataset_not_reviewable");
         await client.query(
           "INSERT INTO rcls.training_dataset_reviews(dataset_id,reviewer_ref,reviewer_role,decision,rationale) VALUES ($1,$2,$3,$4,$5)",
@@ -704,11 +710,13 @@ export function createPostgresRclsRepository(pool) {
     },
 
     async getApprovedTrainingDataset(datasetId,tenantId) {
-      const { rows } = await pool.query(
-        "SELECT id,version,manifest,content_sha256,encrypted_content,encryption_iv,encryption_tag,status FROM rcls.training_datasets WHERE id=$1 AND status='approved' AND manifest->>'tenantId'=$2",
-        [datasetId,tenantId],
-      );
-      return rows[0] || null;
+      return tenantTransaction(tenantId,async (db) => {
+        const { rows } = await db.query(
+          "SELECT id,version,manifest,content_sha256,encrypted_content,encryption_iv,encryption_tag,status FROM rcls.training_datasets WHERE id=$1 AND tenant_id=$2 AND status='approved'",
+          [datasetId,tenantId],
+        );
+        return rows[0] || null;
+      });
     },
 
     async listApprovedTrainingExamples(tenantId) {
