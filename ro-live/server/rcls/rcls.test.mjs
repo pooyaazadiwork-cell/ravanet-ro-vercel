@@ -162,7 +162,7 @@ test("model-flagged semantic contradiction creates a review issue without lexica
   };
   const chunks=[{id:"C1",title:"CBT evidence",text:"CBT can help some people; effects vary by context.",source_ids:["S1"]}];
   const service=createRclsService({
-    repository,getKnowledgeChunks:()=>chunks,
+    repository,identitySecret:KEY,getKnowledgeChunks:()=>chunks,
     analyze:async()=>({signals:[],claims:[{
       claim:"This intervention guarantees complete success in every situation",
       confidence:0.7,source_refs:["S1"],related_chunk_ids:["C1"],
