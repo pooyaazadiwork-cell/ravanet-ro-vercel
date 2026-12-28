@@ -184,6 +184,10 @@ export function createPostgresRclsRepository(pool) {
 
     async purgeExpired(tenantId) {
       return tenantTransaction(tenantId, async (db) => {
+        const { rowCount:expiredAuthNonces } = await db.query(
+          "DELETE FROM rcls.auth_nonces WHERE tenant_id=$1 AND expires_at<=now()",
+          [tenantId],
+        );
         const { rows: qualityUsers } = await db.query(
           "SELECT DISTINCT user_ref_hash FROM rcls.learning_observations WHERE tenant_id=$1 AND expires_at<=now() AND privacy_status<>'blocked' ORDER BY user_ref_hash",
           [tenantId],
@@ -268,7 +272,7 @@ export function createPostgresRclsRepository(pool) {
           "INSERT INTO rcls.audit_events(actor_ref,action,object_type,object_id,metadata) VALUES ('system','retention_purge','tenant',$1,$2::jsonb)",
           [tenantId,JSON.stringify({ observationsRedacted,expiredExamples:expiredExamples.length,datasetsRevoked:revokedDatasets.length })],
         );
-        return { observationsRedacted,expiredExamples:expiredExamples.length,datasetsRevoked:revokedDatasets.length };
+        return { observationsRedacted,expiredExamples:expiredExamples.length,datasetsRevoked:revokedDatasets.length,expiredAuthNonces };
       });
     },
 
