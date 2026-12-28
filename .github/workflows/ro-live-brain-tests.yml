@@ -3,6 +3,7 @@ on:
   push:
     branches:
       - feat/ro-live-journey-brain-test
+      - feat/rag-clinical-knowledge-expansion
   pull_request:
     branches:
       - main
@@ -18,5 +19,13 @@ jobs:
       - run: node --test ro-live/server/brain.test.mjs
       - run: node ro-live/server/rag/evaluate.mjs
       - run: node --check ro-live/server/rag/retrieve.mjs
+      - run: node --check ro-live/server/rag/export_arvan_kb.mjs
+      - run: node ro-live/server/rag/export_arvan_kb.mjs
+      - run: cd ro-live/server/rag && zip -r arvan-kb-upload.zip arvan-kb
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ravanet-arvan-knowledge-base
+          path: ro-live/server/rag/arvan-kb/
+          retention-days: 30
       - run: node --check ro-live/server/rag/build_embeddings.mjs
       - run: node --check ro-live/server/server.mjs
