@@ -45,7 +45,7 @@ export function createRclsService({
         for (const signal of [...fallbackSignals,...(modelAnalysis.signals || [])]) {
           const key = signal.type + ":" + signal.label;
           if (!signalMap.has(key)) signalMap.set(key,{
-            ...signal,evidence_hash:signal.evidence_hash || keyedDigest({value:observation.minimized_payload.text,secret:identitySecret,purpose:"signal-evidence"}),
+            ...signal,evidence_hash:keyedDigest({value:observation.minimized_payload.text,secret:identitySecret,purpose:"signal-evidence"}),
           });
         }
         const candidates = [];
