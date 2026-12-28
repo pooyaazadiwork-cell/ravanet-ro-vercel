@@ -16,6 +16,15 @@ CREATE TABLE IF NOT EXISTS rcls.consent_records (
 );
 CREATE INDEX IF NOT EXISTS consent_lookup_idx ON rcls.consent_records(tenant_id,user_ref_hash,purpose,recorded_at DESC);
 
+CREATE TABLE IF NOT EXISTS rcls.auth_nonces (
+  tenant_id UUID NOT NULL,
+  nonce TEXT NOT NULL,
+  expires_at TIMESTAMPTZ NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (tenant_id,nonce)
+);
+CREATE INDEX IF NOT EXISTS auth_nonces_expiry_idx ON rcls.auth_nonces(expires_at);
+
 CREATE TABLE IF NOT EXISTS rcls.learning_observations (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   tenant_id UUID NOT NULL,
@@ -202,13 +211,17 @@ CREATE INDEX IF NOT EXISTS audit_object_idx ON rcls.audit_events(object_type,obj
 
 -- Tenant isolation for all rows containing user-linked content.
 DO $$ DECLARE t TEXT; BEGIN
-  FOREACH t IN ARRAY ARRAY['consent_records','learning_observations','learning_candidates','knowledge_conflicts','training_examples','training_datasets'] LOOP
+  FOREACH t IN ARRAY ARRAY['consent_records','auth_nonces','learning_observations','learning_candidates','knowledge_conflicts','training_examples','training_datasets'] LOOP
     EXECUTE format('ALTER TABLE rcls.%I ENABLE ROW LEVEL SECURITY', t);
     EXECUTE format('ALTER TABLE rcls.%I FORCE ROW LEVEL SECURITY', t);
   END LOOP;
 END $$;
 DROP POLICY IF EXISTS consent_tenant_isolation ON rcls.consent_records;
 CREATE POLICY consent_tenant_isolation ON rcls.consent_records
+  USING (tenant_id = NULLIF(current_setting('app.tenant_id', true), '')::uuid)
+  WITH CHECK (tenant_id = NULLIF(current_setting('app.tenant_id', true), '')::uuid);
+DROP POLICY IF EXISTS auth_nonces_tenant_isolation ON rcls.auth_nonces;
+CREATE POLICY auth_nonces_tenant_isolation ON rcls.auth_nonces
   USING (tenant_id = NULLIF(current_setting('app.tenant_id', true), '')::uuid)
   WITH CHECK (tenant_id = NULLIF(current_setting('app.tenant_id', true), '')::uuid);
 DROP POLICY IF EXISTS observations_tenant_isolation ON rcls.learning_observations;
