@@ -77,6 +77,7 @@ export async function initializeRclsRuntime({
   const trainingService = {
     submitCuratedExample(input){assertTenant(input.tenantId);return coreTraining.submitCuratedExample(input);},
     reviewExample(input){assertTenant(input.tenantId);return coreTraining.reviewExample(input);},
+    listPendingExamples(input){assertTenant(input.tenantId);return coreTraining.listPendingExamples(input);},
     buildDataset(input){assertTenant(input.tenantId);return coreTraining.buildDataset(input);},
     reviewDataset(input){assertTenant(input.tenantId);return coreTraining.reviewDataset(input);},
     exportApprovedDataset(input){assertTenant(input.tenantId);return coreTraining.exportApprovedDataset(input);},
