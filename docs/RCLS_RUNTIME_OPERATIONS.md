@@ -49,8 +49,8 @@ The bootstrap release contains no clinical overlay entries. Its purpose is to gi
 The trusted backend must use the configured `RCLS_TENANT_ID` and:
 1. Obtain the tenant and subject from verified authentication.
 2. Call `consentService.record({ tenantId, authenticatedSubjectId, purpose, granted, policyVersion })`.
-3. Capture only after explicit `quality_analysis` consent using `service.captureForSubject({ tenantId, authenticatedSubjectId, event })`.
-4. Keep `model_training` consent separate. A quality-analysis opt-in is never sufficient for training.
+3. Capture only after explicit `quality_analysis` consent using `service.captureForSubject({ tenantId, authenticatedSubjectId, event })`; the HTTP bridge exposes the same flow at `POST /api/rcls/capture` once authentication is wired.
+4. Keep `model_training` consent separate; `POST /api/rcls/training-example` accepts manually curated examples only after this separate consent. A quality-analysis opt-in is never sufficient for training.
 5. Never send raw conversation history to the analyzer. The service stores only minimized user-message evidence, redacted contact details, and a one-way source hash. Crisis-language events and possible secrets are excluded from this pipeline.
 
 Consent revocation is append-only. It blocks and redacts queued quality observations; redacts curated training examples; revokes encrypted datasets containing that subject's lineage; and flags associated model releases for rollback review. Provider-side model unlearning or actual production model rollback cannot be guaranteed by a database update and requires a separate provider/deployment action.
