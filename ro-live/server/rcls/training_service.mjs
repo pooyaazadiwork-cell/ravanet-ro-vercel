@@ -1,8 +1,8 @@
 import { createHash } from "node:crypto";
 import { requireConsent } from "./consent.mjs";
-import { inspectPrivacy, minimizeText } from "./privacy.mjs";
+import { inspectPrivacy,minimizeText } from "./privacy.mjs";
 import { buildTrainingDataset } from "./training_dataset_builder.mjs";
-import { encryptDataset, decryptDataset } from "./dataset_vault.mjs";
+import { encryptDataset,decryptDataset } from "./dataset_vault.mjs";
 
 export function createTrainingService(repository,{ encryptionKey = process.env.RCLS_DATASET_ENCRYPTION_KEY } = {}) {
   return {
@@ -14,9 +14,9 @@ export function createTrainingService(repository,{ encryptionKey = process.env.R
         return { accepted:false,reason:"privacy_or_crisis_gate" };
       }
       if (cleanInput.length < 8 || cleanOutput.length < 8) return { accepted:false,reason:"insufficient_content" };
+      const encrypted = encryptDataset(JSON.stringify({input:cleanInput,output:cleanOutput}),encryptionKey);
       const row = await repository.addTrainingExample({
-        tenantId,userRefHash,inputText:cleanInput,outputText:cleanOutput,
-        sourceRef:String(sourceRef || "human_curated").slice(0,300),
+        tenantId,userRefHash,encrypted,sourceRef:String(sourceRef || "human_curated").slice(0,300),
       });
       return { accepted:true,id:row.id,status:row.review_status };
     },
@@ -28,9 +28,21 @@ export function createTrainingService(repository,{ encryptionKey = process.env.R
       return repository.reviewTrainingExample({ ...input,rationale:String(input.rationale).slice(0,2000) });
     },
 
-    async buildDataset({ tenantId,version,policyVersion,minimumExamples = 100 }) {
-      const examples = await repository.listApprovedTrainingExamples(tenantId);
-      const built = buildTrainingDataset({ examples,version,policyVersion,minimumExamples });
+    async buildDataset({ tenantId,version,policyVersion,minimumExamples = 100,minimumUniqueUsers = 20 }) {
+      const encryptedRows = await repository.listApprovedTrainingExamples(tenantId);
+      const examples = encryptedRows.flatMap((row) => {
+        try {
+          const payload = JSON.parse(decryptDataset({
+            encrypted_content:row.encrypted_payload,encryption_iv:row.encryption_iv,encryption_tag:row.encryption_tag,
+          },encryptionKey));
+          return [{
+            id:row.id,userRefHash:row.user_ref_hash,sourceRef:row.sourceRef,
+            reviewStatus:row.reviewStatus,trainingConsent:row.trainingConsent,
+            input:payload.input,output:payload.output,
+          }];
+        } catch { return []; }
+      });
+      const built = buildTrainingDataset({ examples,version,policyVersion,minimumExamples,minimumUniqueUsers });
       if (!built.manifest.eligibleForTraining) {
         return { eligible:false,manifest:built.manifest,rejected:built.rejected };
       }
